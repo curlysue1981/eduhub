@@ -1,0 +1,9 @@
+# 줄바꿈을 LF로 통일한다. Windows에서 체크아웃해도 LF를 유지해 Spotless 포맷 검사가 OS와 무관하게 같은 결과를 낸다
+* text=auto eol=lf
+
+# Windows 배치 파일은 CRLF여야 실행된다
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 바이너리
+*.jar binary

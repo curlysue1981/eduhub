@@ -1,0 +1,54 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 프로젝트
+EduHub: 사내 교육과정 조회/수강 신청 시스템. 정원이 차면 대기자로 등록되고, 취소 시 대기자가 자동 승급된다.
+
+**요구사항의 기준 문서는 [docs/requirements.md](docs/requirements.md)이다.** FR(기능), NFR(비기능), 결정 사항(D-01~)이 있다. 업무 규칙(취소 기한, 대기 상한, 승급 조건, 수료 대상 등)은 코드보다 이 문서의 D-xx가 우선한다. 규칙이 모호하면 추측하지 말고 묻고, 답을 받으면 결정 사항에 D-xx로 추가한다.
+
+현재 단계: 1주차 backend 뼈대만 있다(헬스 체크 API 하나). 엔티티, 실제 API, 프론트엔드(React + Module Federation: shell, course-mfe, enrollment-mfe)는 아직 없다.
+
+## 명령 (backend/ 폴더에서 실행)
+JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradle 플러그인이 동작하지 않는다.
+
+```bash
+./gradlew test                                        # 테스트 (DB 불필요, H2 사용)
+./gradlew test --tests "com.example.eduhub.common.api.HealthControllerTest"   # 테스트 클래스 하나
+./gradlew check                                       # 테스트 + Spotless 포맷 검사
+./gradlew spotlessApply                               # 포맷 자동 수정 (google-java-format, build 스크립트는 ktlint)
+./gradlew bootRun                                     # dev 프로필 실행, 저장소 루트 .env의 DB 접속 정보 필요
+```
+
+- 코드를 고친 뒤에는 `./gradlew spotlessApply`로 포맷을 맞춘다. `./gradlew test`만으로는 포맷 검사가 돌지 않는다.
+- **저장소 경로에 한글을 쓰지 않는다** (현재 `D:\90_edu\eduhub`). 한글 경로에서는 Windows + JDK 21에서 테스트가 `ClassNotFoundException`으로 실패한다. Gradle이 테스트 JVM 클래스패스 인자 파일을 UTF-8로 쓰는데 `java` 실행기는 MS949로 읽기 때문이다. 경로를 바꿀 수 없으면 `-Dorg.gradle.jvmargs=-Dfile.encoding=MS949`로 우회하되, 저장소의 `gradle.properties`에는 넣지 않는다(GitLab CI가 Linux라서).
+- 줄바꿈은 LF로 통일한다(`.gitattributes`, Spotless `lineEndings = UNIX`). `.bat` 파일만 CRLF다.
+
+## 아키텍처 (backend)
+Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. 패키지 루트는 `com.example.eduhub`.
+
+- **도메인 패키지:** `course`(과정과 회차), `enrollment`(신청, 대기, 취소, 승급, 수료), `common`(도메인과 무관한 공통 코드).
+  - 회차(Session)는 `course`에 둔다(D-19). 정원과 회차 행 락도 여기에 있다.
+  - 의존 방향은 `enrollment → course`만 허용한다. `course`는 `enrollment`를 참조하지 않는다(D-21).
+  - 과정 쪽 변경이 신청에 영향을 주는 작업은 상위 서비스가 한 트랜잭션에서 두 도메인을 차례로 호출해 처리한다. 대상은 과정 종료 시 회차 종료(D-10), 정원 증가 시 자동 승급(D-11), 정원 축소 검사(D-12)다. 도메인 이벤트는 쓰지 않는다.
+  - 각 패키지의 `package-info.java`에 이 규칙이 적혀 있다.
+- **동시성(NFR-01):** 신청, 취소, 승급, 정원 변경은 회차 행에 비관적 락을 걸고 정원·대기 상한을 확인한다. 중복 신청 금지는 상태가 확정·대기인 행에만 거는 필터링된 유니크 인덱스로 막는다. 취소 후 재신청을 허용하기 때문이다(D-03). 대기 순번은 저장하지 않고 신청 순서로 계산한다(D-04).
+- **스키마:** Flyway 마이그레이션(`src/main/resources/db/migration`, SQL Server 문법)으로만 바꾼다. `ddl-auto: validate`다. 한글 컬럼은 `NVARCHAR`로 만든다.
+- **설정 프로필:**
+  - `application.yml`: 공통 설정. 기본 프로필은 dev이고, `open-in-view: false`, ProblemDetail 오류 형식을 쓴다.
+  - `application-dev.yml`: 원격 SQL Server 접속. `EDUHUB_DB_*` 환경 변수나 `../.env`에서 값을 읽는다.
+  - `src/test/resources/application-test.yml`: H2 `MODE=MSSQLServer`를 쓰고 Flyway는 끈다. H2는 임시 방편이다. 마이그레이션과 동시성 테스트는 실제 SQL Server로 해야 한다.
+- **API:** 경로는 `/api/...`다. 모든 API에 OpenAPI 문서를 둔다(Swagger UI `/swagger-ui.html`, 스펙 `/v3/api-docs`). 나중에 프론트 클라이언트를 이 스펙에서 생성할 예정이다(NFR-04).
+
+## 기타 결정 (docs/requirements.md 참고)
+- **인증:** 자체 로그인, 개발·테스트용 가짜 사용자를 둔다(D-16, 아직 구현 안 됨).
+- **CI:** GitLab CI(D-17, 아직 없음).
+- **배포:** 로컬 실행(D-18).
+- **과정 제목 검색:** 부분 일치(D-20). SQL Server라서 `LIKE '%x%'`를 쓴다.
+
+## 팀 규칙
+- 요구사항은 docs/requirements.md를 기준으로 한다 (결정 사항 D-xx 포함)
+- 백엔드 빌드·테스트: cd backend && ./gradlew test
+- 계층 규칙: Controller → Service → Repository. Controller에서 Repository 직접 호출 금지
+- 엔티티를 API 응답으로 그대로 반환하지 않는다 (DTO 사용)
+- 비밀 정보는 코드와 설정 파일에 쓰지 않는다. 환경 변수와 .env(커밋 금지)만 사용
