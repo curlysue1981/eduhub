@@ -1,10 +1,13 @@
-# 테스트 프로필: 외부 DB 없이 메모리 DB(H2, SQL Server 호환 모드)로 뜬다.
-# 엔티티와 마이그레이션이 생기면 실제 SQL Server로 테스트하는 방식으로 바꾼다.
+# 테스트 프로필: 개발과 같은 SQL Server에 접속한다 (D-24).
+# 접속 정보는 저장소에 두지 않는다 (NFR-03). 환경 변수나 저장소 루트의 .env 파일로 넣는다.
 spring:
+  config:
+    # backend 폴더에서 실행할 때 저장소 루트의 .env를 읽는다. 파일이 없으면 무시한다.
+    import: optional:file:../.env[.properties]
   datasource:
-    url: jdbc:h2:mem:eduhub;MODE=MSSQLServer;DB_CLOSE_DELAY=-1
-    username: sa
-    password:
+    url: ${EDUHUB_DB_URL}
+    username: ${EDUHUB_DB_USERNAME}
+    password: ${EDUHUB_DB_PASSWORD}
   flyway:
-    # 마이그레이션은 SQL Server 문법으로 쓰므로 H2에서는 실행하지 않는다
-    enabled: false
+    # 테스트도 마이그레이션을 적용한 실제 스키마에서 돈다. Hibernate는 validate만 한다.
+    enabled: true

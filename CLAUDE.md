@@ -7,13 +7,13 @@ EduHub: 사내 교육과정 조회/수강 신청 시스템. 정원이 차면 대
 
 **요구사항의 기준 문서는 [docs/requirements.md](docs/requirements.md)이다.** FR(기능), NFR(비기능), 결정 사항(D-01~)이 있다. 업무 규칙(취소 기한, 대기 상한, 승급 조건, 수료 대상 등)은 코드보다 이 문서의 D-xx가 우선한다. 규칙이 모호하면 추측하지 말고 묻고, 답을 받으면 결정 사항에 D-xx로 추가한다.
 
-현재 단계: 1주차 backend 뼈대만 있다(헬스 체크 API 하나). 엔티티, 실제 API, 프론트엔드(React + Module Federation: shell, course-mfe, enrollment-mfe)는 아직 없다.
+현재 단계: backend 뼈대(헬스 체크 API)와 과정·회차 엔티티(Flyway V1)가 있다. 실제 API, 프론트엔드(React + Module Federation: shell, course-mfe, enrollment-mfe)는 아직 없다.
 
 ## 명령 (backend/ 폴더에서 실행)
 JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradle 플러그인이 동작하지 않는다.
 
 ```bash
-./gradlew test                                        # 테스트 (DB 불필요, H2 사용)
+./gradlew test                                        # 테스트 (루트 .env의 SQL Server 필요, D-24)
 ./gradlew test --tests "com.example.eduhub.common.api.HealthControllerTest"   # 테스트 클래스 하나
 ./gradlew check                                       # 테스트 + Spotless 포맷 검사
 ./gradlew spotlessApply                               # 포맷 자동 수정 (google-java-format, build 스크립트는 ktlint)
@@ -37,7 +37,7 @@ Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. �
 - **설정 프로필:**
   - `application.yml`: 공통 설정. 기본 프로필은 dev이고, `open-in-view: false`, ProblemDetail 오류 형식을 쓴다.
   - `application-dev.yml`: 원격 SQL Server 접속. `EDUHUB_DB_*` 환경 변수나 `../.env`에서 값을 읽는다.
-  - `src/test/resources/application-test.yml`: H2 `MODE=MSSQLServer`를 쓰고 Flyway는 끈다. H2는 임시 방편이다. 마이그레이션과 동시성 테스트는 실제 SQL Server로 해야 한다.
+  - `src/test/resources/application-test.yml`: dev와 같은 SQL Server(`EDUHUB_DB_*`)에 Flyway 마이그레이션을 적용해 테스트한다(D-24). Docker·Testcontainers·H2는 쓰지 않는다.
 - **API:** 경로는 `/api/...`다. 모든 API에 OpenAPI 문서를 둔다(Swagger UI `/swagger-ui.html`, 스펙 `/v3/api-docs`). 나중에 프론트 클라이언트를 이 스펙에서 생성할 예정이다(NFR-04).
 
 ## 기타 결정 (docs/requirements.md 참고)
