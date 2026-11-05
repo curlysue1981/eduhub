@@ -1,0 +1,5 @@
+# 생성기가 만드는 부가 파일은 쓰지 않으므로 만들지 않는다
+git_push.sh
+.gitignore
+.npmignore
+docs/**
