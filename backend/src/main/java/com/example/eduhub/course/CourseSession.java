@@ -1,0 +1,110 @@
+package com.example.eduhub.course;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import org.hibernate.annotations.Nationalized;
+
+/** 과정의 회차 (D-19). 상태는 setter 없이 {@link #closeRegistration()}, {@link #end()}로만 바꾼다. */
+@Entity
+@Table(name = "course_session")
+public class CourseSession {
+
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "course_id", nullable = false)
+  private Course course;
+
+  @Column(name = "start_date", nullable = false)
+  private LocalDate startDate;
+
+  @Nationalized
+  @Column(nullable = false, length = 200)
+  private String place;
+
+  @Column(nullable = false)
+  private int capacity;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private SessionStatus status;
+
+  protected CourseSession() {}
+
+  private CourseSession(Course course, LocalDate startDate, String place, int capacity) {
+    if (capacity <= 0) {
+      throw new IllegalArgumentException("정원은 1명 이상이어야 합니다. capacity=" + capacity);
+    }
+    this.course = course;
+    this.startDate = startDate;
+    this.place = place;
+    this.capacity = capacity;
+    this.status = SessionStatus.RECRUITING;
+  }
+
+  /** 모집 중 상태의 회차를 만든다 (D-07). */
+  public static CourseSession create(
+      Course course, LocalDate startDate, String place, int capacity) {
+    return new CourseSession(course, startDate, place, capacity);
+  }
+
+  /**
+   * 신청을 마감한다 (D-07: 모집 중 → 신청 마감).
+   *
+   * @throws IllegalStateException 모집 중이 아닐 때
+   */
+  public void closeRegistration() {
+    if (status != SessionStatus.RECRUITING) {
+      throw new IllegalStateException("모집 중인 회차만 마감할 수 있습니다. id=" + id + ", status=" + status);
+    }
+    this.status = SessionStatus.REGISTRATION_CLOSED;
+  }
+
+  /**
+   * 회차를 종료한다 (D-07). 모집 중이나 신청 마감 상태에서 종료할 수 있다(D-10: 과정 종료 시 미종료 회차 모두 종료).
+   *
+   * @throws IllegalStateException 이미 종료된 회차일 때
+   */
+  public void end() {
+    if (status == SessionStatus.ENDED) {
+      throw new IllegalStateException("이미 종료된 회차입니다. id=" + id);
+    }
+    this.status = SessionStatus.ENDED;
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public Course getCourse() {
+    return course;
+  }
+
+  public LocalDate getStartDate() {
+    return startDate;
+  }
+
+  public String getPlace() {
+    return place;
+  }
+
+  public int getCapacity() {
+    return capacity;
+  }
+
+  public SessionStatus getStatus() {
+    return status;
+  }
+}

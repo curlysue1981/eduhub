@@ -15,7 +15,7 @@ Java 21, Spring Boot 3, Gradle(Kotlin DSL). 데이터베이스는 SQL Server.
 ### 명령 (backend 폴더에서 실행)
 | 명령 | 하는 일 |
 |---|---|
-| `./gradlew test` | 테스트 실행. DB 없이 메모리 DB(H2)로 돈다 |
+| `./gradlew test` | 테스트 실행. `.env`의 SQL Server에 접속한다 |
 | `./gradlew check` | 테스트 + 포맷 검사(Spotless) |
 | `./gradlew spotlessApply` | 코드 포맷 자동 수정 |
 | `./gradlew bootRun` | dev 프로필로 서버 실행. `.env`의 DB 접속 정보가 필요하다 |
@@ -36,4 +36,4 @@ Java 21, Spring Boot 3, Gradle(Kotlin DSL). 데이터베이스는 SQL Server.
 |---|---|
 | `application.yml` | 모든 프로필 공통 설정. 기본 프로필은 dev |
 | `application-dev.yml` | 개발용 SQL Server 접속. 접속 정보는 환경 변수(`.env`)로 받는다 |
-| `application-test.yml` (src/test) | 테스트용 메모리 DB 설정 |
+| `application-test.yml` (src/test) | 테스트용 설정. dev와 같은 SQL Server에 Flyway 마이그레이션을 적용한다 |
