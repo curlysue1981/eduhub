@@ -1,0 +1,10 @@
+# 테스트 프로필: 외부 DB 없이 메모리 DB(H2, SQL Server 호환 모드)로 뜬다.
+# 엔티티와 마이그레이션이 생기면 실제 SQL Server로 테스트하는 방식으로 바꾼다.
+spring:
+  datasource:
+    url: jdbc:h2:mem:eduhub;MODE=MSSQLServer;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  flyway:
+    # 마이그레이션은 SQL Server 문법으로 쓰므로 H2에서는 실행하지 않는다
+    enabled: false

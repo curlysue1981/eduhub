@@ -1,0 +1,17 @@
+# 개발 프로필: 개발용 SQL Server에 접속한다.
+# 접속 정보는 저장소에 두지 않는다 (NFR-03). 환경 변수나 저장소 루트의 .env 파일로 넣는다.
+# .env 예시는 저장소 루트의 .env.example을 본다.
+spring:
+  config:
+    # backend 폴더에서 실행할 때 저장소 루트의 .env를 읽는다. 파일이 없으면 무시한다.
+    import: optional:file:../.env[.properties]
+  datasource:
+    url: ${EDUHUB_DB_URL}
+    username: ${EDUHUB_DB_USERNAME}
+    password: ${EDUHUB_DB_PASSWORD}
+
+logging:
+  level:
+    # 실행되는 SQL과 바인딩 값을 로그로 본다 (NFR-02: N+1 확인)
+    org.hibernate.SQL: debug
+    org.hibernate.orm.jdbc.bind: trace

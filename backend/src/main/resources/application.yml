@@ -1,0 +1,25 @@
+# 모든 프로필에 공통으로 적용되는 설정
+spring:
+  application:
+    name: eduhub
+  profiles:
+    # 프로필을 지정하지 않고 실행하면 dev로 뜬다. 테스트는 @ActiveProfiles("test")를 쓴다.
+    default: dev
+  jpa:
+    # 컨트롤러·뷰까지 지연 로딩이 열려 있으면 N+1이 숨는다 (NFR-02)
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway 마이그레이션으로만 바꾼다. Hibernate는 검증만 한다 (NFR-06)
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+  mvc:
+    problemdetails:
+      # 오류 응답을 RFC 7807 ProblemDetail 형식으로 통일한다 (NFR-04)
+      enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
