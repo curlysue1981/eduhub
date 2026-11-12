@@ -33,6 +33,7 @@ class EnrollmentControllerTest {
   private static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;
   private static final String URL = "/api/v1/sessions/{sessionId}/enrollments";
   private static final String GET_URL = "/api/v1/enrollments/{enrollmentId}";
+  private static final String CANCEL_URL = "/api/v1/enrollments/{enrollmentId}/cancel";
 
   @Autowired private MockMvc mockMvc;
   @MockitoBean private EnrollmentService enrollmentService;
@@ -198,5 +199,77 @@ class EnrollmentControllerTest {
         .perform(post(URL, 5L).header("X-Employee-Id", "77"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").doesNotExist());
+  }
+
+  @Test
+  void cancelEnrollment_returns200WithCancelledBody() throws Exception {
+    given(enrollmentService.cancel(10L, 77L))
+        .willReturn(
+            new EnrollmentResponse(
+                10L,
+                5L,
+                77L,
+                EnrollmentStatus.CANCELLED,
+                LocalDateTime.of(2026, 11, 12, 9, 0),
+                null));
+
+    mockMvc
+        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(10))
+        .andExpect(jsonPath("$.status").value("CANCELLED"))
+        .andExpect(jsonPath("$.waitingNumber").value(org.hamcrest.Matchers.nullValue()));
+
+    ArgumentCaptor<Long> enrollmentId = ArgumentCaptor.forClass(Long.class);
+    ArgumentCaptor<Long> employeeId = ArgumentCaptor.forClass(Long.class);
+    verify(enrollmentService).cancel(enrollmentId.capture(), employeeId.capture());
+    assertThat(enrollmentId.getValue()).isEqualTo(10L);
+    assertThat(employeeId.getValue()).isEqualTo(77L);
+  }
+
+  @Test
+  void cancelEnrollment_withoutEmployeeHeader_returns400() throws Exception {
+    mockMvc
+        .perform(post(CANCEL_URL, 10L))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(400));
+
+    verifyNoInteractions(enrollmentService);
+  }
+
+  @Test
+  void cancelEnrollment_notFound_returns404ProblemDetail() throws Exception {
+    given(enrollmentService.cancel(any(), any())).willThrow(new EnrollmentNotFoundException(10L));
+
+    mockMvc
+        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @Test
+  void cancelEnrollment_notCancellable_returns409WithCode() throws Exception {
+    given(enrollmentService.cancel(any(), any()))
+        .willThrow(EnrollmentErrorCode.notCancellable(10L));
+
+    mockMvc
+        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("NOT_CANCELLABLE"));
+  }
+
+  @Test
+  void cancelEnrollment_periodOver_returns409WithCode() throws Exception {
+    given(enrollmentService.cancel(any(), any()))
+        .willThrow(EnrollmentErrorCode.cancelPeriodOver(10L));
+
+    mockMvc
+        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("CANCEL_PERIOD_OVER"));
   }
 }

@@ -15,6 +15,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 
 /** 신청 스키마(FR-04)를 개발 SQL Server(D-24)에서 확인한다. 필터링된 유일 인덱스(D-03)와 회차별 집계를 본다. 테스트 데이터는 롤백된다. */
@@ -116,6 +117,58 @@ class EnrollmentRepositoryTest {
 
   private long ahead(Enrollment e) {
     return enrollmentRepository.countWaitingAhead(e.getSessionId(), e.getAppliedAt(), e.getId());
+  }
+
+  @Test
+  void findSessionIdById_returnsSessionIdOnly() {
+    Long sessionId = newSession(newCourse(), 5);
+    Enrollment saved = enrollmentRepository.saveAndFlush(Enrollment.confirm(sessionId, 1L, NOW));
+    entityManager.clear();
+
+    assertThat(enrollmentRepository.findSessionIdById(saved.getId())).contains(sessionId);
+    assertThat(
+            entityManager
+                .getEntityManager()
+                .unwrap(org.hibernate.engine.spi.SharedSessionContractImplementor.class)
+                .getPersistenceContext()
+                .getNumberOfManagedEntities())
+        .isZero();
+    assertThat(enrollmentRepository.findSessionIdById(-1L)).isEmpty();
+  }
+
+  @Test
+  void findBySessionIdAndStatusOrderByAppliedAtAscIdAsc_ordersByAppliedAtThenId() {
+    Long sessionId = newSession(newCourse(), 5);
+    Enrollment sameFirst =
+        enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 1L, NOW));
+    Enrollment sameSecond =
+        enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 2L, NOW));
+    Enrollment early =
+        enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 3L, NOW.minusSeconds(1)));
+    insertNative(sessionId, 4L, "CONFIRMED");
+    entityManager.clear();
+
+    List<Enrollment> found =
+        enrollmentRepository.findBySessionIdAndStatusOrderByAppliedAtAscIdAsc(
+            sessionId, EnrollmentStatus.WAITING, PageRequest.of(0, 2));
+
+    assertThat(found)
+        .extracting(Enrollment::getId)
+        .containsExactly(early.getId(), sameFirst.getId());
+    assertThat(found).extracting(Enrollment::getId).doesNotContain(sameSecond.getId());
+  }
+
+  @Test
+  void cancel_thenSaveAndFlush_persistsCancelled() {
+    Long sessionId = newSession(newCourse(), 5);
+    Enrollment saved = enrollmentRepository.saveAndFlush(Enrollment.confirm(sessionId, 1L, NOW));
+
+    saved.cancel();
+    enrollmentRepository.saveAndFlush(saved);
+    entityManager.clear();
+
+    assertThat(enrollmentRepository.findById(saved.getId()).orElseThrow().getStatus())
+        .isEqualTo(EnrollmentStatus.CANCELLED);
   }
 
   @Test

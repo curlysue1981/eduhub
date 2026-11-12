@@ -98,7 +98,8 @@ public class CourseAdminService {
   /**
    * 회차의 시작일, 장소, 정원을 수정한다. 시작일을 바꿀 때만 과거 날짜를 검사한다 (D-29).
    *
-   * <p>정원 변경은 회차 행 락 안에서 한다. D-12 검사는 facade.SessionAdminFacade(D-37), D-11 승급은 FR-06에서 한다.
+   * <p>정원 변경은 회차 행 락 안에서 한다. D-12 검사는 facade.SessionAdminFacade(D-37), D-11 승급은 SessionAdminFacade가
+   * 한다(D-43).
    *
    * @throws SessionNotFoundException 회차가 없을 때
    * @throws ConflictException 종료된 회차일 때 (D-29)
@@ -112,7 +113,7 @@ public class CourseAdminService {
     if (!Objects.equals(session.getStartDate(), request.startDate())) {
       validateNotPast(request.startDate());
     }
-    // D-12 검사는 facade.SessionAdminFacade(D-37), D-11 승급은 FR-06
+    // D-12 검사는 facade.SessionAdminFacade(D-37), SessionAdminFacade가 D-11 승급(D-43)
     session.update(request.startDate(), request.place().strip(), request.capacity());
     return SessionResponse.from(session);
   }

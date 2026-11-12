@@ -92,4 +92,19 @@ class SessionAdminControllerTest {
         .andExpect(jsonPath("$.code").value("CAPACITY_TOO_SMALL"))
         .andExpect(jsonPath("$.detail").value(containsString("id=10")));
   }
+
+  @Test
+  void updateSession_returnsRemainingSeatsFromFacade() throws Exception {
+    given(sessionAdminFacade.updateSession(eq(10L), any()))
+        .willReturn(
+            new SessionResponse(
+                10L, LocalDate.of(2026, 12, 1), "본사", 20, 3, SessionStatus.RECRUITING));
+
+    mockMvc
+        .perform(
+            put("/api/v1/admin/sessions/10").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.capacity").value(20))
+        .andExpect(jsonPath("$.remainingSeats").value(3));
+  }
 }
