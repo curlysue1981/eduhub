@@ -39,6 +39,20 @@ export const CourseDetailResponseStatusEnum = {
 
 export type CourseDetailResponseStatusEnum = typeof CourseDetailResponseStatusEnum[keyof typeof CourseDetailResponseStatusEnum];
 
+export interface CourseRequest {
+    /**
+     * 과정명
+     */
+    'title': string;
+    /**
+     * 분류. 정해진 목록 없는 자유 문자열 (D-23)
+     */
+    'category': string;
+    /**
+     * 설명. 비우면 없음
+     */
+    'description'?: string | null;
+}
 export interface CourseSummaryResponse {
     'id'?: number;
     'title'?: string;
@@ -66,6 +80,20 @@ export interface ProblemDetail {
     'detail'?: string | null;
     'instance'?: string | null;
     'properties'?: { [key: string]: any | null; } | null;
+}
+export interface SessionRequest {
+    /**
+     * 시작일. 오늘 이전 날짜는 안 된다 (D-29)
+     */
+    'startDate': string;
+    /**
+     * 장소
+     */
+    'place': string;
+    /**
+     * 정원. 1명 이상
+     */
+    'capacity': number;
 }
 export interface SessionResponse {
     'id'?: number;
@@ -314,6 +342,717 @@ export class CourseApi extends BaseAPI {
     }
 }
 
+
+
+/**
+ * CourseAdminApi - axios parameter creator
+ */
+export const CourseAdminApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 모집 중 회차를 추가한다. 시작일은 오늘 이후여야 하고, 종료된 과정에는 추가할 수 없다 (D-29).
+         * @summary 회차 등록
+         * @param {number} courseId 
+         * @param {SessionRequest} sessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        addSession: async (courseId: number, sessionRequest: SessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'courseId' is not null or undefined
+            assertParamExists('addSession', 'courseId', courseId)
+            // verify required parameter 'sessionRequest' is not null or undefined
+            assertParamExists('addSession', 'sessionRequest', sessionRequest)
+            const localVarPath = `/api/v1/admin/courses/{courseId}/sessions`
+                .replace('{courseId}', encodeURIComponent(String(courseId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(sessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 과정을 종료하고 아직 종료되지 않은 회차도 모두 종료한다 (D-10).
+         * @summary 과정 종료
+         * @param {number} courseId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        closeCourse: async (courseId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'courseId' is not null or undefined
+            assertParamExists('closeCourse', 'courseId', courseId)
+            const localVarPath = `/api/v1/admin/courses/{courseId}/close`
+                .replace('{courseId}', encodeURIComponent(String(courseId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 모집 중 → 신청 마감 (D-07).
+         * @summary 회차 신청 마감
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        closeRegistration: async (sessionId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('closeRegistration', 'sessionId', sessionId)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/close-registration`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 운영 중 상태로 등록한다 (D-22).
+         * @summary 과정 등록
+         * @param {CourseRequest} courseRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createCourse: async (courseRequest: CourseRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'courseRequest' is not null or undefined
+            assertParamExists('createCourse', 'courseRequest', courseRequest)
+            const localVarPath = `/api/v1/admin/courses`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(courseRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 모집 중이나 신청 마감 회차를 종료한다. 신청 상태는 바꾸지 않는다 (D-09).
+         * @summary 회차 종료
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        endSession: async (sessionId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('endSession', 'sessionId', sessionId)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/end`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 종료된 과정을 포함해 페이지 단위로 조회한다 (D-27). 제목은 부분 일치. page는 0부터, size 기본 20·최대 100, 기본 정렬 id,desc (정렬 허용 필드: id, title)
+         * @summary 관리자 과정 목록
+         * @param {string} [keyword] 제목 검색어 (부분 일치)
+         * @param {GetAdminCoursesStatusEnum} [status] 과정 상태. 비우면 전체
+         * @param {number} [page] Zero-based page index (0..N)
+         * @param {number} [size] The size of the page to be returned
+         * @param {Array<string>} [sort] Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAdminCourses: async (keyword?: string, status?: GetAdminCoursesStatusEnum, page?: number, size?: number, sort?: Array<string>, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/v1/admin/courses`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            if (keyword !== undefined) {
+                localVarQueryParameter['keyword'] = keyword;
+            }
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            if (page !== undefined) {
+                localVarQueryParameter['page'] = page;
+            }
+
+            if (size !== undefined) {
+                localVarQueryParameter['size'] = size;
+            }
+
+            if (sort) {
+                localVarQueryParameter['sort'] = sort;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 종료된 과정은 수정할 수 없다 (D-29).
+         * @summary 과정 수정
+         * @param {number} courseId 
+         * @param {CourseRequest} courseRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateCourse: async (courseId: number, courseRequest: CourseRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'courseId' is not null or undefined
+            assertParamExists('updateCourse', 'courseId', courseId)
+            // verify required parameter 'courseRequest' is not null or undefined
+            assertParamExists('updateCourse', 'courseRequest', courseRequest)
+            const localVarPath = `/api/v1/admin/courses/{courseId}`
+                .replace('{courseId}', encodeURIComponent(String(courseId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(courseRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29).
+         * @summary 회차 수정
+         * @param {number} sessionId 
+         * @param {SessionRequest} sessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateSession: async (sessionId: number, sessionRequest: SessionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('updateSession', 'sessionId', sessionId)
+            // verify required parameter 'sessionRequest' is not null or undefined
+            assertParamExists('updateSession', 'sessionRequest', sessionRequest)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PUT', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(sessionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * CourseAdminApi - functional programming interface
+ */
+export const CourseAdminApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = CourseAdminApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 모집 중 회차를 추가한다. 시작일은 오늘 이후여야 하고, 종료된 과정에는 추가할 수 없다 (D-29).
+         * @summary 회차 등록
+         * @param {number} courseId 
+         * @param {SessionRequest} sessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async addSession(courseId: number, sessionRequest: SessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.addSession(courseId, sessionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.addSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 과정을 종료하고 아직 종료되지 않은 회차도 모두 종료한다 (D-10).
+         * @summary 과정 종료
+         * @param {number} courseId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async closeCourse(courseId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CourseDetailResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.closeCourse(courseId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.closeCourse']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 모집 중 → 신청 마감 (D-07).
+         * @summary 회차 신청 마감
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async closeRegistration(sessionId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.closeRegistration(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.closeRegistration']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 운영 중 상태로 등록한다 (D-22).
+         * @summary 과정 등록
+         * @param {CourseRequest} courseRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createCourse(courseRequest: CourseRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CourseDetailResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createCourse(courseRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.createCourse']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 모집 중이나 신청 마감 회차를 종료한다. 신청 상태는 바꾸지 않는다 (D-09).
+         * @summary 회차 종료
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async endSession(sessionId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.endSession(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.endSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 종료된 과정을 포함해 페이지 단위로 조회한다 (D-27). 제목은 부분 일치. page는 0부터, size 기본 20·최대 100, 기본 정렬 id,desc (정렬 허용 필드: id, title)
+         * @summary 관리자 과정 목록
+         * @param {string} [keyword] 제목 검색어 (부분 일치)
+         * @param {GetAdminCoursesStatusEnum} [status] 과정 상태. 비우면 전체
+         * @param {number} [page] Zero-based page index (0..N)
+         * @param {number} [size] The size of the page to be returned
+         * @param {Array<string>} [sort] Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getAdminCourses(keyword?: string, status?: GetAdminCoursesStatusEnum, page?: number, size?: number, sort?: Array<string>, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PageResponseCourseSummaryResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getAdminCourses(keyword, status, page, size, sort, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.getAdminCourses']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 종료된 과정은 수정할 수 없다 (D-29).
+         * @summary 과정 수정
+         * @param {number} courseId 
+         * @param {CourseRequest} courseRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateCourse(courseId: number, courseRequest: CourseRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CourseDetailResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateCourse(courseId, courseRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.updateCourse']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29).
+         * @summary 회차 수정
+         * @param {number} sessionId 
+         * @param {SessionRequest} sessionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async updateSession(sessionId: number, sessionRequest: SessionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<SessionResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.updateSession(sessionId, sessionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.updateSession']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * CourseAdminApi - factory interface
+ */
+export const CourseAdminApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = CourseAdminApiFp(configuration)
+    return {
+        /**
+         * 모집 중 회차를 추가한다. 시작일은 오늘 이후여야 하고, 종료된 과정에는 추가할 수 없다 (D-29).
+         * @summary 회차 등록
+         * @param {CourseAdminApiAddSessionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        addSession(requestParameters: CourseAdminApiAddSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.addSession(requestParameters.courseId, requestParameters.sessionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 과정을 종료하고 아직 종료되지 않은 회차도 모두 종료한다 (D-10).
+         * @summary 과정 종료
+         * @param {CourseAdminApiCloseCourseRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        closeCourse(requestParameters: CourseAdminApiCloseCourseRequest, options?: RawAxiosRequestConfig): AxiosPromise<CourseDetailResponse> {
+            return localVarFp.closeCourse(requestParameters.courseId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 모집 중 → 신청 마감 (D-07).
+         * @summary 회차 신청 마감
+         * @param {CourseAdminApiCloseRegistrationRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        closeRegistration(requestParameters: CourseAdminApiCloseRegistrationRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.closeRegistration(requestParameters.sessionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 운영 중 상태로 등록한다 (D-22).
+         * @summary 과정 등록
+         * @param {CourseAdminApiCreateCourseRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createCourse(requestParameters: CourseAdminApiCreateCourseRequest, options?: RawAxiosRequestConfig): AxiosPromise<CourseDetailResponse> {
+            return localVarFp.createCourse(requestParameters.courseRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 모집 중이나 신청 마감 회차를 종료한다. 신청 상태는 바꾸지 않는다 (D-09).
+         * @summary 회차 종료
+         * @param {CourseAdminApiEndSessionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        endSession(requestParameters: CourseAdminApiEndSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.endSession(requestParameters.sessionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 종료된 과정을 포함해 페이지 단위로 조회한다 (D-27). 제목은 부분 일치. page는 0부터, size 기본 20·최대 100, 기본 정렬 id,desc (정렬 허용 필드: id, title)
+         * @summary 관리자 과정 목록
+         * @param {CourseAdminApiGetAdminCoursesRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getAdminCourses(requestParameters: CourseAdminApiGetAdminCoursesRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<PageResponseCourseSummaryResponse> {
+            return localVarFp.getAdminCourses(requestParameters.keyword, requestParameters.status, requestParameters.page, requestParameters.size, requestParameters.sort, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 종료된 과정은 수정할 수 없다 (D-29).
+         * @summary 과정 수정
+         * @param {CourseAdminApiUpdateCourseRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateCourse(requestParameters: CourseAdminApiUpdateCourseRequest, options?: RawAxiosRequestConfig): AxiosPromise<CourseDetailResponse> {
+            return localVarFp.updateCourse(requestParameters.courseId, requestParameters.courseRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29).
+         * @summary 회차 수정
+         * @param {CourseAdminApiUpdateSessionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        updateSession(requestParameters: CourseAdminApiUpdateSessionRequest, options?: RawAxiosRequestConfig): AxiosPromise<SessionResponse> {
+            return localVarFp.updateSession(requestParameters.sessionId, requestParameters.sessionRequest, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * Request parameters for addSession operation in CourseAdminApi.
+ */
+export interface CourseAdminApiAddSessionRequest {
+    readonly courseId: number
+
+    readonly sessionRequest: SessionRequest
+}
+
+/**
+ * Request parameters for closeCourse operation in CourseAdminApi.
+ */
+export interface CourseAdminApiCloseCourseRequest {
+    readonly courseId: number
+}
+
+/**
+ * Request parameters for closeRegistration operation in CourseAdminApi.
+ */
+export interface CourseAdminApiCloseRegistrationRequest {
+    readonly sessionId: number
+}
+
+/**
+ * Request parameters for createCourse operation in CourseAdminApi.
+ */
+export interface CourseAdminApiCreateCourseRequest {
+    readonly courseRequest: CourseRequest
+}
+
+/**
+ * Request parameters for endSession operation in CourseAdminApi.
+ */
+export interface CourseAdminApiEndSessionRequest {
+    readonly sessionId: number
+}
+
+/**
+ * Request parameters for getAdminCourses operation in CourseAdminApi.
+ */
+export interface CourseAdminApiGetAdminCoursesRequest {
+    /**
+     * 제목 검색어 (부분 일치)
+     */
+    readonly keyword?: string
+
+    /**
+     * 과정 상태. 비우면 전체
+     */
+    readonly status?: GetAdminCoursesStatusEnum
+
+    /**
+     * Zero-based page index (0..N)
+     */
+    readonly page?: number
+
+    /**
+     * The size of the page to be returned
+     */
+    readonly size?: number
+
+    /**
+     * Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.
+     */
+    readonly sort?: Array<string>
+}
+
+/**
+ * Request parameters for updateCourse operation in CourseAdminApi.
+ */
+export interface CourseAdminApiUpdateCourseRequest {
+    readonly courseId: number
+
+    readonly courseRequest: CourseRequest
+}
+
+/**
+ * Request parameters for updateSession operation in CourseAdminApi.
+ */
+export interface CourseAdminApiUpdateSessionRequest {
+    readonly sessionId: number
+
+    readonly sessionRequest: SessionRequest
+}
+
+/**
+ * CourseAdminApi - object-oriented interface
+ */
+export class CourseAdminApi extends BaseAPI {
+    /**
+     * 모집 중 회차를 추가한다. 시작일은 오늘 이후여야 하고, 종료된 과정에는 추가할 수 없다 (D-29).
+     * @summary 회차 등록
+     * @param {CourseAdminApiAddSessionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public addSession(requestParameters: CourseAdminApiAddSessionRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).addSession(requestParameters.courseId, requestParameters.sessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 과정을 종료하고 아직 종료되지 않은 회차도 모두 종료한다 (D-10).
+     * @summary 과정 종료
+     * @param {CourseAdminApiCloseCourseRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public closeCourse(requestParameters: CourseAdminApiCloseCourseRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).closeCourse(requestParameters.courseId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 모집 중 → 신청 마감 (D-07).
+     * @summary 회차 신청 마감
+     * @param {CourseAdminApiCloseRegistrationRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public closeRegistration(requestParameters: CourseAdminApiCloseRegistrationRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).closeRegistration(requestParameters.sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 운영 중 상태로 등록한다 (D-22).
+     * @summary 과정 등록
+     * @param {CourseAdminApiCreateCourseRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createCourse(requestParameters: CourseAdminApiCreateCourseRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).createCourse(requestParameters.courseRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 모집 중이나 신청 마감 회차를 종료한다. 신청 상태는 바꾸지 않는다 (D-09).
+     * @summary 회차 종료
+     * @param {CourseAdminApiEndSessionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public endSession(requestParameters: CourseAdminApiEndSessionRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).endSession(requestParameters.sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 종료된 과정을 포함해 페이지 단위로 조회한다 (D-27). 제목은 부분 일치. page는 0부터, size 기본 20·최대 100, 기본 정렬 id,desc (정렬 허용 필드: id, title)
+     * @summary 관리자 과정 목록
+     * @param {CourseAdminApiGetAdminCoursesRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getAdminCourses(requestParameters: CourseAdminApiGetAdminCoursesRequest = {}, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).getAdminCourses(requestParameters.keyword, requestParameters.status, requestParameters.page, requestParameters.size, requestParameters.sort, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 종료된 과정은 수정할 수 없다 (D-29).
+     * @summary 과정 수정
+     * @param {CourseAdminApiUpdateCourseRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateCourse(requestParameters: CourseAdminApiUpdateCourseRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).updateCourse(requestParameters.courseId, requestParameters.courseRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29).
+     * @summary 회차 수정
+     * @param {CourseAdminApiUpdateSessionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public updateSession(requestParameters: CourseAdminApiUpdateSessionRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).updateSession(requestParameters.sessionId, requestParameters.sessionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+export const GetAdminCoursesStatusEnum = {
+    Open: 'OPEN',
+    Closed: 'CLOSED',
+} as const;
+export type GetAdminCoursesStatusEnum = typeof GetAdminCoursesStatusEnum[keyof typeof GetAdminCoursesStatusEnum];
 
 
 /**

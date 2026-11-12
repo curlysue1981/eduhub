@@ -36,10 +36,24 @@ public class CourseQueryService {
   public PageResponse<CourseSummaryResponse> findCourses(
       String keyword, String category, Pageable pageable) {
     validateSort(pageable.getSort());
-    String trimmedKeyword = trimToNull(keyword);
-    String titlePattern = trimmedKeyword == null ? null : "%" + escapeLike(trimmedKeyword) + "%";
     return PageResponse.from(
-        courseRepository.search(CourseStatus.OPEN, titlePattern, trimToNull(category), pageable),
+        courseRepository.search(
+            CourseStatus.OPEN, toTitlePattern(keyword), trimToNull(category), pageable),
+        CourseSummaryResponse::from);
+  }
+
+  /**
+   * 관리자용 과정 목록. 종료된 과정도 포함한다 (D-27). 제목은 부분 일치(D-20).
+   *
+   * @param keyword 제목 검색어. null이거나 공백이면 조건 없음
+   * @param status 과정 상태. null이면 모든 상태
+   * @throws BadRequestException 허용되지 않은 정렬 필드일 때
+   */
+  public PageResponse<CourseSummaryResponse> findCoursesForAdmin(
+      String keyword, CourseStatus status, Pageable pageable) {
+    validateSort(pageable.getSort());
+    return PageResponse.from(
+        courseRepository.search(status, toTitlePattern(keyword), null, pageable),
         CourseSummaryResponse::from);
   }
 
@@ -63,6 +77,11 @@ public class CourseQueryService {
             "정렬할 수 없는 필드입니다: " + order.getProperty() + " (허용: id, title)");
       }
     }
+  }
+
+  private static String toTitlePattern(String keyword) {
+    String trimmed = trimToNull(keyword);
+    return trimmed == null ? null : "%" + escapeLike(trimmed) + "%";
   }
 
   private static String trimToNull(String value) {

@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import AdminRoutes from './admin/AdminRoutes';
 import CourseDetailPage from './pages/CourseDetailPage';
 import CourseListPage from './pages/CourseListPage';
 
@@ -8,6 +9,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<CourseListPage />} />
       <Route path="/courses/:id" element={<CourseDetailPage />} />
+      <Route path="/admin/*" element={<AdminRoutes />} />
     </Routes>
   );
 }
