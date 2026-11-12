@@ -13,6 +13,11 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
+  data:
+    web:
+      pageable:
+        # 한 페이지 최대 크기. 더 크게 요청하면 100으로 잘린다
+        max-page-size: 100
   mvc:
     problemdetails:
       # 오류 응답을 RFC 7807 ProblemDetail 형식으로 통일한다 (NFR-04)
