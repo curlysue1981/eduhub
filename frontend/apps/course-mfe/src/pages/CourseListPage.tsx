@@ -21,6 +21,7 @@ import {
   Typography,
 } from '@mui/material';
 import { type FormEvent, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { CATEGORIES } from '../constants/categories';
 import { useCourses } from '../hooks/useCourses';
 
@@ -35,6 +36,7 @@ export default function CourseListPage() {
   const [size, setSize] = useState(20);
 
   const { data, loading, error } = useCourses({ keyword, category, page, size });
+  const navigate = useNavigate();
 
   // 검색 조건이 바뀌면 첫 페이지로 돌아간다
   const handleSearch = (event: FormEvent) => {
@@ -107,7 +109,16 @@ export default function CourseListPage() {
                 <TableBody>
                   {data.content?.length ? (
                     data.content.map((course) => (
-                      <TableRow key={course.id} hover>
+                      <TableRow
+                        key={course.id}
+                        hover
+                        sx={{ cursor: 'pointer' }}
+                        tabIndex={0}
+                        onClick={() => navigate(`/courses/${course.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') navigate(`/courses/${course.id}`);
+                        }}
+                      >
                         <TableCell>{course.title}</TableCell>
                         <TableCell>{course.category}</TableCell>
                       </TableRow>
