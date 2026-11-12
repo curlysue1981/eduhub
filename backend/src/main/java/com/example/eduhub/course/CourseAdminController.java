@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 관리자 과정·회차 관리 API (FR-03). 인증(D-16)이 생기기 전까지 권한 검사를 하지 않는다 (D-27). 과정 상세는 {@code GET
- * /api/v1/courses/{id}}를 같이 쓴다.
+ * /api/v1/courses/{id}}를 같이 쓴다. 회차 수정은 facade {@code SessionAdminController}(D-37)가 맡는다.
  *
  * <p>모든 작업은 400(요청 값 오류), 404(과정·회차 없음), 409(상태 충돌) 오류를 ProblemDetail로 돌려줄 수 있다.
  */
@@ -112,16 +112,6 @@ public class CourseAdminController {
   public SessionResponse addSession(
       @PathVariable Long courseId, @Valid @RequestBody SessionRequest request) {
     return courseAdminService.addSession(courseId, request);
-  }
-
-  @Operation(
-      summary = "회차 수정",
-      description = "시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29).")
-  @ApiResponse(responseCode = "200", description = "수정됨")
-  @PutMapping("/sessions/{sessionId}")
-  public SessionResponse updateSession(
-      @PathVariable Long sessionId, @Valid @RequestBody SessionRequest request) {
-    return courseAdminService.updateSession(sessionId, request);
   }
 
   @Operation(summary = "회차 신청 마감", description = "모집 중 → 신청 마감 (D-07).")

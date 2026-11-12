@@ -8,12 +8,13 @@ import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 수강 신청 서비스 (FR-04, NFR-01). 모든 판단은 회차 행 락을 잡은 뒤에 한다. */
+/** 수강 신청 서비스 (FR-04, FR-05, NFR-01). 모든 판단은 회차 행 락을 잡은 뒤에 한다. */
 @Service
 public class EnrollmentService {
 
@@ -40,11 +41,12 @@ public class EnrollmentService {
   /**
    * 회차에 수강 신청한다 (FR-04, D-03, D-30, D-31).
    *
-   * <p>순서: 회차 행 락 → 모집 중 확인 → 시작일 확인 → 중복 확인 → 정원 확인 → 저장. 같은 회차의 신청은 락으로 직렬화되므로 집계가 정확하다.
+   * <p>순서: 회차 행 락 → 모집 중 확인 → 시작일 확인 → 중복 확인 → 정원·대기 상한 확인(확정 또는 대기 결정) → 저장 → 대기면 순번 계산. 같은 회차의
+   * 신청은 락으로 직렬화되므로 집계가 정확하다 (D-05, D-34, D-35).
    *
    * @throws SessionNotFoundException 회차가 없을 때
-   * @throws com.example.eduhub.common.error.ConflictException 모집 중이 아님, 시작일 당일이거나 지남, 이미 신청함, 정원이 참
-   *     (code는 {@link EnrollmentErrorCode})
+   * @throws com.example.eduhub.common.error.ConflictException 모집 중이 아님, 시작일 당일이거나 지남, 이미 신청함, 정원과
+   *     대기 상한이 모두 참 (code는 {@link EnrollmentErrorCode})
    */
   @Transactional
   public EnrollmentResponse apply(Long sessionId, Long employeeId) {
@@ -64,12 +66,21 @@ public class EnrollmentService {
         sessionId, employeeId, List.of(EnrollmentStatus.CONFIRMED, EnrollmentStatus.WAITING))) {
       throw EnrollmentErrorCode.alreadyEnrolled(sessionId, employeeId);
     }
-    decideStatus(session); // FR-04에서는 CONFIRMED만 반환한다. FR-05에서 반환값으로 신청을 만든다.
+    EnrollmentStatus status = decideStatus(session);
+    // DB 컬럼이 DATETIME2(6)이라 마이크로초로 잘라야 메모리 값과 저장 값이 같다 (D-34 같은 시각 비교)
+    LocalDateTime appliedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.MICROS);
 
     try {
       Enrollment saved =
           enrollmentRepository.saveAndFlush(
-              Enrollment.confirm(sessionId, employeeId, LocalDateTime.now(clock)));
+              status == EnrollmentStatus.CONFIRMED
+                  ? Enrollment.confirm(sessionId, employeeId, appliedAt)
+                  : Enrollment.waitlist(sessionId, employeeId, appliedAt));
+      if (saved.getStatus() == EnrollmentStatus.WAITING) {
+        long ahead =
+            enrollmentRepository.countWaitingAhead(sessionId, saved.getAppliedAt(), saved.getId());
+        return EnrollmentResponse.from(saved, ahead);
+      }
       return EnrollmentResponse.from(saved);
     } catch (DataIntegrityViolationException e) {
       if (isActiveUniqueViolation(e)) {
@@ -80,19 +91,58 @@ public class EnrollmentService {
   }
 
   /**
-   * 새 신청의 상태를 정한다. 확정 수가 정원 이상이면 거절한다 (D-31).
+   * 본인의 신청 하나를 조회한다 (FR-05, D-34, D-36). 대기 중이면 현재 대기 순번을 붙인다.
    *
-   * <p>FR-05: 여기서 D-05 상한 검사 후 WAITING 반환.
+   * <p>타인의 신청은 없는 신청과 똑같이 404로 답한다(D-36). 락 없이 읽으므로 순번은 조회 시점의 값이다(D-04).
    *
-   * @throws com.example.eduhub.common.error.ConflictException 정원이 찼을 때 (SESSION_FULL)
+   * @throws EnrollmentNotFoundException 신청이 없거나 본인 것이 아닐 때
+   */
+  @Transactional(readOnly = true)
+  public EnrollmentResponse get(Long enrollmentId, Long employeeId) {
+    Enrollment e =
+        enrollmentRepository
+            .findById(enrollmentId)
+            .filter(found -> employeeId.equals(found.getEmployeeId()))
+            .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+    if (e.getStatus() == EnrollmentStatus.WAITING) {
+      long ahead =
+          enrollmentRepository.countWaitingAhead(e.getSessionId(), e.getAppliedAt(), e.getId());
+      return EnrollmentResponse.from(e, ahead);
+    }
+    return EnrollmentResponse.from(e);
+  }
+
+  /**
+   * 회차의 해당 상태 신청 수를 센다. 수량 판단용. 호출자가 회차 행 락을 잡은 뒤 같은 트랜잭션에서 부른다(NFR-01, D-37).
+   *
+   * <p>호출자 트랜잭션에 참여해야 하므로 readOnly 트랜잭션으로 만들지 않는다.
+   */
+  @Transactional
+  public long countActive(Long sessionId, EnrollmentStatus status) {
+    return enrollmentRepository.countBySessionIdAndStatus(sessionId, status);
+  }
+
+  /**
+   * 새 신청의 상태를 정한다 (D-05, D-35). 호출자는 회차 행 락을 잡은 같은 트랜잭션 안이어야 한다.
+   *
+   * <p>확정 수가 정원 미만이면 CONFIRMED, 아니면 대기 수가 {@link WaitingPolicy#limitOf}(정원) 미만이면 WAITING, 아니면 거절한다.
+   * 대기자가 있으면 확정 수 = 정원이라는 불변식은 취소 시 승급(FR-06)과 정원 증가 시 승급(D-11)이 유지한다.
+   *
+   * @throws com.example.eduhub.common.error.ConflictException 정원과 대기 상한이 모두 찼을 때 (WAITLIST_FULL)
    */
   private EnrollmentStatus decideStatus(CourseSession session) {
+    Long sessionId = session.getId();
     long confirmed =
-        enrollmentRepository.countBySessionIdAndStatus(session.getId(), EnrollmentStatus.CONFIRMED);
-    if (confirmed >= session.getCapacity()) {
-      throw EnrollmentErrorCode.sessionFull(session.getId());
+        enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.CONFIRMED);
+    if (confirmed < session.getCapacity()) {
+      return EnrollmentStatus.CONFIRMED;
     }
-    return EnrollmentStatus.CONFIRMED;
+    long waiting =
+        enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.WAITING);
+    if (waiting < WaitingPolicy.limitOf(session.getCapacity())) {
+      return EnrollmentStatus.WAITING;
+    }
+    throw EnrollmentErrorCode.waitlistFull(sessionId);
   }
 
   /** 원인 사슬에 SQL Server 유일 위반(2601/2627)이 있고 대상이 활성 신청 유일 인덱스일 때만 true. FK 등 다른 위반은 false. */

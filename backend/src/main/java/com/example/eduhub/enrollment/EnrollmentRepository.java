@@ -1,5 +1,6 @@
 package com.example.eduhub.enrollment;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,19 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
           + " where e.sessionId in :sessionIds and e.status = :status group by e.sessionId")
   List<SessionCount> countBySessionIds(
       @Param("sessionIds") Collection<Long> sessionIds, @Param("status") EnrollmentStatus status);
+
+  /**
+   * 같은 회차에서 주어진 신청보다 앞선 대기 신청 수를 센다 (FR-05, D-34). 순서는 {@code (applied_at, id)} 오름차순이다. 대기 순번 = 결과
+   * + 1.
+   */
+  @Query(
+      "select count(e) from Enrollment e where e.sessionId = :sessionId"
+          + " and e.status = com.example.eduhub.enrollment.EnrollmentStatus.WAITING"
+          + " and (e.appliedAt < :appliedAt or (e.appliedAt = :appliedAt and e.id < :id))")
+  long countWaitingAhead(
+      @Param("sessionId") Long sessionId,
+      @Param("appliedAt") LocalDateTime appliedAt,
+      @Param("id") Long id);
 
   /** 회차별 신청 수 집계 행. */
   interface SessionCount {

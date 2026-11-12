@@ -46,9 +46,14 @@ public class Enrollment {
     this.appliedAt = appliedAt;
   }
 
-  /** 확정 상태의 신청을 만든다 (FR-04). 대기 등록은 FR-05에서 추가한다. */
+  /** 확정 상태의 신청을 만든다 (FR-04). */
   public static Enrollment confirm(Long sessionId, Long employeeId, LocalDateTime appliedAt) {
     return new Enrollment(sessionId, employeeId, EnrollmentStatus.CONFIRMED, appliedAt);
+  }
+
+  /** 대기 상태의 신청을 만든다 (FR-05, D-05). */
+  public static Enrollment waitlist(Long sessionId, Long employeeId, LocalDateTime appliedAt) {
+    return new Enrollment(sessionId, employeeId, EnrollmentStatus.WAITING, appliedAt);
   }
 
   public Long getId() {

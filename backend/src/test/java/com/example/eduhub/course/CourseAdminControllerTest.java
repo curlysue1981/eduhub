@@ -144,20 +144,6 @@ class CourseAdminControllerTest {
   }
 
   @Test
-  void updateSession_notFound_returns404() throws Exception {
-    given(courseAdminService.updateSession(eq(9L), any()))
-        .willThrow(new SessionNotFoundException(9L));
-
-    mockMvc
-        .perform(
-            put("/api/v1/admin/sessions/9")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":20}"))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.detail").value(containsString("id=9")));
-  }
-
-  @Test
   void closeRegistrationAndEnd_returnSessionStatus() throws Exception {
     given(courseAdminService.closeRegistration(10L))
         .willReturn(

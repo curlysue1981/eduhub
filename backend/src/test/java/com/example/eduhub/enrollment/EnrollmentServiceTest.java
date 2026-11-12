@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.course.Course;
 import com.example.eduhub.course.CourseSession;
+import com.example.eduhub.course.CourseSessionRepository;
 import com.example.eduhub.course.SessionNotFoundException;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -47,6 +48,7 @@ class EnrollmentServiceTest {
 
   @Autowired private EnrollmentService enrollmentService;
   @Autowired private EnrollmentRepository enrollmentRepository;
+  @Autowired private CourseSessionRepository courseSessionRepository;
   @Autowired private TestEntityManager entityManager;
 
   private CourseSession newSession(LocalDate startDate, int capacity) {
@@ -89,6 +91,7 @@ class EnrollmentServiceTest {
     assertThat(response.employeeId()).isEqualTo(1001L);
     assertThat(response.status()).isEqualTo(EnrollmentStatus.CONFIRMED);
     assertThat(response.appliedAt()).isEqualTo(TODAY.atTime(9, 0));
+    assertThat(response.waitingNumber()).isNull();
   }
 
   @Test
@@ -176,13 +179,141 @@ class EnrollmentServiceTest {
     assertThat(response.status()).isEqualTo(EnrollmentStatus.CONFIRMED);
   }
 
+  private void fill(Long sessionId, long fromEmployee, int count) {
+    for (long id = fromEmployee; id < fromEmployee + count; id++) {
+      enrollmentService.apply(sessionId, id);
+    }
+  }
+
   @Test
-  void apply_capacityReached_throwsSessionFull() {
+  void apply_capacityReached_waitlistsWithNumber1() {
+    CourseSession session = newSession(TODAY.plusDays(7), 2);
+    fill(session.getId(), 1, 2);
+
+    EnrollmentResponse response = enrollmentService.apply(session.getId(), 1002L);
+
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(response.waitingNumber()).isEqualTo(1);
+  }
+
+  @Test
+  void apply_secondWaiter_getsNumber2() {
+    CourseSession session = newSession(TODAY.plusDays(7), 4);
+    fill(session.getId(), 1, 5);
+
+    EnrollmentResponse response = enrollmentService.apply(session.getId(), 1002L);
+
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(response.waitingNumber()).isEqualTo(2);
+  }
+
+  @Test
+  void apply_waitlistLimitReached_throwsWaitlistFull() {
+    CourseSession session = newSession(TODAY.plusDays(7), 4);
+    fill(session.getId(), 1, 6);
+
+    assertConflict(
+        () -> enrollmentService.apply(session.getId(), 1001L), EnrollmentErrorCode.WAITLIST_FULL);
+  }
+
+  @Test
+  void apply_capacityOne_throwsWaitlistFullImmediately() {
     CourseSession session = newSession(TODAY.plusDays(7), 1);
     enrollmentService.apply(session.getId(), 1001L);
 
     assertConflict(
-        () -> enrollmentService.apply(session.getId(), 1002L), EnrollmentErrorCode.SESSION_FULL);
+        () -> enrollmentService.apply(session.getId(), 1002L), EnrollmentErrorCode.WAITLIST_FULL);
+  }
+
+  @Test
+  void apply_capacityFive_allowsTwoWaiters() {
+    CourseSession session = newSession(TODAY.plusDays(7), 5);
+
+    for (long id = 1; id <= 5; id++) {
+      EnrollmentResponse r = enrollmentService.apply(session.getId(), id);
+      assertThat(r.status()).isEqualTo(EnrollmentStatus.CONFIRMED);
+      assertThat(r.waitingNumber()).isNull();
+    }
+    EnrollmentResponse w1 = enrollmentService.apply(session.getId(), 6L);
+    EnrollmentResponse w2 = enrollmentService.apply(session.getId(), 7L);
+
+    assertThat(w1.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(w1.waitingNumber()).isEqualTo(1);
+    assertThat(w2.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(w2.waitingNumber()).isEqualTo(2);
+    assertConflict(
+        () -> enrollmentService.apply(session.getId(), 8L), EnrollmentErrorCode.WAITLIST_FULL);
+  }
+
+  @Test
+  void apply_clockWithNanos_appliedAtTruncatedToMicros() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    Clock nanosClock =
+        Clock.fixed(
+            LocalDateTime.of(2026, 11, 12, 9, 0, 0, 123_456_789)
+                .atZone(ZoneId.systemDefault())
+                .toInstant(),
+            ZoneId.systemDefault());
+    EnrollmentService service =
+        new EnrollmentService(enrollmentRepository, courseSessionRepository, nanosClock);
+
+    EnrollmentResponse response = service.apply(session.getId(), 1001L);
+
+    LocalDateTime expected = LocalDateTime.of(2026, 11, 12, 9, 0, 0, 123_456_000);
+    assertThat(response.appliedAt()).isEqualTo(expected);
+    entityManager.flush();
+    entityManager.clear();
+    assertThat(enrollmentRepository.findById(response.id()).orElseThrow().getAppliedAt())
+        .isEqualTo(response.appliedAt());
+  }
+
+  @Test
+  void get_waiting_returnsCurrentNumber() {
+    CourseSession session = newSession(TODAY.plusDays(7), 4);
+    fill(session.getId(), 1, 4);
+    EnrollmentResponse first = enrollmentService.apply(session.getId(), 11L);
+    EnrollmentResponse second = enrollmentService.apply(session.getId(), 12L);
+
+    assertThat(enrollmentService.get(second.id(), 12L).waitingNumber()).isEqualTo(2);
+
+    entityManager
+        .getEntityManager()
+        .createNativeQuery("update enrollment set status = 'CANCELLED' where id = :id")
+        .setParameter("id", first.id())
+        .executeUpdate();
+
+    EnrollmentResponse after = enrollmentService.get(second.id(), 12L);
+    assertThat(after.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(after.waitingNumber()).isEqualTo(1);
+  }
+
+  @Test
+  void get_confirmed_returnsNullNumber() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    EnrollmentResponse applied = enrollmentService.apply(session.getId(), 1001L);
+
+    EnrollmentResponse response = enrollmentService.get(applied.id(), 1001L);
+
+    assertThat(response.id()).isEqualTo(applied.id());
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(response.waitingNumber()).isNull();
+  }
+
+  @Test
+  void get_otherEmployee_throwsNotFound() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    EnrollmentResponse applied = enrollmentService.apply(session.getId(), 1001L);
+
+    assertThatThrownBy(() -> enrollmentService.get(applied.id(), 1002L))
+        .isInstanceOf(EnrollmentNotFoundException.class)
+        .hasMessage("신청을 찾을 수 없습니다. id=" + applied.id());
+  }
+
+  @Test
+  void get_unknown_throwsNotFound() {
+    assertThatThrownBy(() -> enrollmentService.get(-1L, 1001L))
+        .isInstanceOf(EnrollmentNotFoundException.class)
+        .hasMessage("신청을 찾을 수 없습니다. id=-1");
   }
 
   @Test

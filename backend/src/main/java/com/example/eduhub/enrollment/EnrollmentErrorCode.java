@@ -14,8 +14,8 @@ public final class EnrollmentErrorCode {
   /** 같은 회차에 확정·대기 신청이 있음 (D-03). */
   public static final String ALREADY_ENROLLED = "ALREADY_ENROLLED";
 
-  /** 정원이 참 (D-31). */
-  public static final String SESSION_FULL = "SESSION_FULL";
+  /** 정원과 대기 상한이 모두 참 (D-05, D-35). */
+  public static final String WAITLIST_FULL = "WAITLIST_FULL";
 
   private EnrollmentErrorCode() {}
 
@@ -32,7 +32,7 @@ public final class EnrollmentErrorCode {
         ALREADY_ENROLLED, "이미 신청한 회차입니다. sessionId=" + sessionId + ", employeeId=" + employeeId);
   }
 
-  public static ConflictException sessionFull(Long sessionId) {
-    return new ConflictException(SESSION_FULL, "정원이 찼습니다. id=" + sessionId);
+  public static ConflictException waitlistFull(Long sessionId) {
+    return new ConflictException(WAITLIST_FULL, "정원과 대기 인원이 모두 찼습니다. id=" + sessionId);
   }
 }
