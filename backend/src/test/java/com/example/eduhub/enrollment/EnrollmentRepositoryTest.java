@@ -84,6 +84,41 @@ class EnrollmentRepositoryTest {
   }
 
   @Test
+  void countWaitingAhead_ordersByAppliedAtThenId() {
+    Long sessionId = newSession(newCourse(), 5);
+    Enrollment early =
+        enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 1L, NOW.minusSeconds(1)));
+    Enrollment sameFirst =
+        enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 2L, NOW));
+    Enrollment sameSecond =
+        enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 3L, NOW));
+    entityManager.clear();
+
+    assertThat(ahead(early)).isZero();
+    assertThat(ahead(sameFirst)).isEqualTo(1);
+    assertThat(ahead(sameSecond)).isEqualTo(2);
+  }
+
+  @Test
+  void countWaitingAhead_ignoresOtherSessionsAndStatuses() {
+    Course course = newCourse();
+    Long sessionId = newSession(course, 5);
+    Long otherSessionId = newSession(course, 5);
+    enrollmentRepository.saveAndFlush(
+        Enrollment.waitlist(otherSessionId, 1L, NOW.minusSeconds(10)));
+    insertNative(sessionId, 2L, "CONFIRMED");
+    insertNative(sessionId, 3L, "CANCELLED");
+    Enrollment target = enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, 4L, NOW));
+    entityManager.clear();
+
+    assertThat(ahead(target)).isZero();
+  }
+
+  private long ahead(Enrollment e) {
+    return enrollmentRepository.countWaitingAhead(e.getSessionId(), e.getAppliedAt(), e.getId());
+  }
+
+  @Test
   void countBySessionIds_countsOnlyGivenStatusPerSession() {
     Course course = newCourse();
     Long s1 = newSession(course, 5);

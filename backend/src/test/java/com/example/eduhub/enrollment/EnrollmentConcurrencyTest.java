@@ -10,6 +10,7 @@ import com.example.eduhub.course.CourseSession;
 import com.example.eduhub.course.CourseSessionRepository;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,6 +83,16 @@ class EnrollmentConcurrencyTest {
     }
   }
 
+  private int countByStatus(Long sessionId, EnrollmentStatus status) {
+    Integer count =
+        jdbcTemplate.queryForObject(
+            "select count(*) from enrollment where session_id = ? and status = ?",
+            Integer.class,
+            sessionId,
+            status.name());
+    return count == null ? 0 : count;
+  }
+
   private int totalEnrollmentRows(Long sessionId) {
     Integer count =
         jdbcTemplate.queryForObject(
@@ -120,8 +131,9 @@ class EnrollmentConcurrencyTest {
               ready.countDown();
               try {
                 start.await();
-                enrollmentService.apply(sessionId, employeeId);
+                EnrollmentResponse response = enrollmentService.apply(sessionId, employeeId);
                 outcome.success.incrementAndGet();
+                outcome.responses.add(response);
               } catch (ConflictException e) {
                 outcome
                     .failures
@@ -148,7 +160,7 @@ class EnrollmentConcurrencyTest {
       start.countDown();
       executor.shutdownNow();
       if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
-        System.err.println("경고: 워커가 30초 안에 종료되지 않았다");
+        fail("워커가 30초 안에 종료되지 않았다");
       }
     }
     return outcome;
@@ -164,6 +176,7 @@ class EnrollmentConcurrencyTest {
 
   private static final class Outcome {
     final AtomicInteger success = new AtomicInteger();
+    final List<EnrollmentResponse> responses = Collections.synchronizedList(new ArrayList<>());
     final Map<String, AtomicInteger> failures = new ConcurrentHashMap<>();
 
     int failureCount(String key) {
@@ -179,27 +192,57 @@ class EnrollmentConcurrencyTest {
     Outcome outcome = runConcurrently(sessionId, distinctEmployees(100));
 
     assertThat(outcome.success.get()).isEqualTo(1);
-    assertThat(outcome.failureCount(EnrollmentErrorCode.SESSION_FULL)).isEqualTo(99);
-    assertThat(outcome.failures.keySet()).containsOnly(EnrollmentErrorCode.SESSION_FULL);
-    assertThat(
-            enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.CONFIRMED))
-        .isEqualTo(1);
+    assertThat(outcome.failureCount(EnrollmentErrorCode.WAITLIST_FULL)).isEqualTo(99);
+    assertThat(outcome.failures.keySet()).containsOnly(EnrollmentErrorCode.WAITLIST_FULL);
+    assertThat(countByStatus(sessionId, EnrollmentStatus.CONFIRMED)).isEqualTo(1);
+    assertThat(countByStatus(sessionId, EnrollmentStatus.WAITING)).isZero();
     assertThat(totalEnrollmentRows(sessionId)).as("전체 신청 행 수").isEqualTo(outcome.success.get());
   }
 
   @Test
-  void apply_50EmployeesForFiveSeats_exactlyFiveConfirmed() throws Exception {
+  void apply_50EmployeesForFiveSeats_fiveConfirmedTwoWaiting() throws Exception {
     Long sessionId = createSession(5);
 
     Outcome outcome = runConcurrently(sessionId, distinctEmployees(50));
 
-    assertThat(outcome.success.get()).isEqualTo(5);
-    assertThat(outcome.failureCount(EnrollmentErrorCode.SESSION_FULL)).isEqualTo(45);
-    assertThat(outcome.failures.keySet()).containsOnly(EnrollmentErrorCode.SESSION_FULL);
-    assertThat(
-            enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.CONFIRMED))
-        .isEqualTo(5);
+    assertThat(outcome.success.get()).isEqualTo(7);
+    assertThat(outcome.failureCount(EnrollmentErrorCode.WAITLIST_FULL)).isEqualTo(43);
+    assertThat(outcome.failures.keySet()).containsOnly(EnrollmentErrorCode.WAITLIST_FULL);
+    assertThat(countByStatus(sessionId, EnrollmentStatus.CONFIRMED)).isEqualTo(5);
+    assertThat(countByStatus(sessionId, EnrollmentStatus.WAITING)).isEqualTo(2);
     assertThat(totalEnrollmentRows(sessionId)).as("전체 신청 행 수").isEqualTo(outcome.success.get());
+  }
+
+  @Test
+  void apply_100EmployeesForTenSeats_tenConfirmedFiveWaiting() throws Exception {
+    Long sessionId = createSession(10);
+
+    Outcome outcome = runConcurrently(sessionId, distinctEmployees(100));
+
+    assertThat(outcome.success.get()).isEqualTo(15);
+    assertThat(outcome.failureCount(EnrollmentErrorCode.WAITLIST_FULL)).isEqualTo(85);
+    assertThat(outcome.failures.keySet()).containsOnly(EnrollmentErrorCode.WAITLIST_FULL);
+    assertThat(countByStatus(sessionId, EnrollmentStatus.CONFIRMED)).isEqualTo(10);
+    assertThat(countByStatus(sessionId, EnrollmentStatus.WAITING)).isEqualTo(5);
+    assertThat(totalEnrollmentRows(sessionId)).as("전체 신청 행 수").isEqualTo(outcome.success.get());
+    List<Integer> waitingNumbers =
+        outcome.responses.stream()
+            .filter(r -> r.status() == EnrollmentStatus.WAITING)
+            .map(EnrollmentResponse::waitingNumber)
+            .toList();
+    assertThat(waitingNumbers).containsExactlyInAnyOrder(1, 2, 3, 4, 5);
+    assertWaitingNumbersMatchRecomputed(outcome);
+  }
+
+  /** 각 WAITING 응답의 순번이 id·사원 ID로 다시 조회한 순번과 같은지 확인한다. */
+  private void assertWaitingNumbersMatchRecomputed(Outcome outcome) {
+    List<EnrollmentResponse> waiting =
+        outcome.responses.stream().filter(r -> r.status() == EnrollmentStatus.WAITING).toList();
+    for (EnrollmentResponse r : waiting) {
+      assertThat(enrollmentService.get(r.id(), r.employeeId()).waitingNumber())
+          .as("재계산한 대기 순번 id=%d", r.id())
+          .isEqualTo(r.waitingNumber());
+    }
   }
 
   @Test

@@ -98,8 +98,7 @@ public class CourseAdminService {
   /**
    * 회차의 시작일, 장소, 정원을 수정한다. 시작일을 바꿀 때만 과거 날짜를 검사한다 (D-29).
    *
-   * <p>정원 변경은 회차 행 락 안에서 한다. 신청 도메인(FR-04)은 생겼지만 D-12 정원 축소 검사는 FR-05(D-37), D-11 승급은 FR-06(D-43)에서
-   * facade로 연결한다. 그때까지 정원을 줄이면 확정자 수가 정원을 넘을 수 있다.
+   * <p>정원 변경은 회차 행 락 안에서 한다. D-12 검사는 facade.SessionAdminFacade(D-37), D-11 승급은 FR-06에서 한다.
    *
    * @throws SessionNotFoundException 회차가 없을 때
    * @throws ConflictException 종료된 회차일 때 (D-29)
@@ -113,8 +112,7 @@ public class CourseAdminService {
     if (!Objects.equals(session.getStartDate(), request.startDate())) {
       validateNotPast(request.startDate());
     }
-    // TODO(D-37, D-43): FR-05가 정원 축소 시 D-12 검사를(D-37), FR-06이 증가 시 D-11 승급을(D-43) facade에서 같은
-    // 트랜잭션으로 호출한다
+    // D-12 검사는 facade.SessionAdminFacade(D-37), D-11 승급은 FR-06
     session.update(request.startDate(), request.place().strip(), request.capacity());
     return SessionResponse.from(session);
   }
