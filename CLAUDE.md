@@ -52,3 +52,13 @@ Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. �
 - 계층 규칙: Controller → Service → Repository. Controller에서 Repository 직접 호출 금지
 - 엔티티를 API 응답으로 그대로 반환하지 않는다 (DTO 사용)
 - 비밀 정보는 코드와 설정 파일에 쓰지 않는다. 환경 변수와 .env(커밋 금지)만 사용
+
+
+## 개발 진행 절차 (기능 단위)
+1. 시작: /fr-start <요구사항ID> → 설계명세(docs/design/) → 개발자 승인 → 구현계획(docs/plans/) → 개발자 승인
+2. 구현: 계획의 작업마다 implementer에게 맡기고, 끝나면 reviewer로 검토한다
+   - 심각·경고는 implementer에게 수정시킨다. 수정·재검토는 최대 2회, 넘으면 개발자에게 보고한다
+3. 최종 검토: 모든 작업이 끝나면 critical-reviewer에게 설계명세 + 전체 diff + 1차 검토 결과를 넘긴다
+4. 서브에이전트를 호출할 때 model은 지정하지 않는다 (정의 파일의 model을 따른다)
+5. 3개 이상 파일·여러 계층에 걸친 작업이나 diff 1,000줄 이상은 개발자에게 알리고 지시를 받는다
+6. 수량 변경(정원, 대기 순번)에는 반드시 락, 중복 방지는 DB 유일 제약으로 보장한다
