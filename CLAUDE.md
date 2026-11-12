@@ -7,7 +7,7 @@ EduHub: 사내 교육과정 조회/수강 신청 시스템. 정원이 차면 대
 
 **요구사항의 기준 문서는 [docs/requirements.md](docs/requirements.md)이다.** FR(기능), NFR(비기능), 결정 사항(D-01~)이 있다. 업무 규칙(취소 기한, 대기 상한, 승급 조건, 수료 대상 등)은 코드보다 이 문서의 D-xx가 우선한다. 규칙이 모호하면 추측하지 말고 묻고, 답을 받으면 결정 사항에 D-xx로 추가한다.
 
-현재 단계: backend 뼈대(헬스 체크 API)와 과정·회차 엔티티(Flyway V1)가 있다. 실제 API, 프론트엔드(React + Module Federation: shell, course-mfe, enrollment-mfe)는 아직 없다.
+현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2)가 있다. 프론트엔드(React + Module Federation)는 course-mfe(목록·상세·관리자 화면)만 있고, shell과 enrollment-mfe는 아직 없다.
 
 ## 명령 (backend/ 폴더에서 실행)
 JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradle 플러그인이 동작하지 않는다.
@@ -27,9 +27,9 @@ JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradl
 ## 아키텍처 (backend)
 Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. 패키지 루트는 `com.example.eduhub`.
 
-- **도메인 패키지:** `course`(과정과 회차), `enrollment`(신청, 대기, 취소, 승급, 수료), `common`(도메인과 무관한 공통 코드).
+- **도메인 패키지:** `course`(과정과 회차), `enrollment`(신청, 대기, 취소, 승급, 수료), `facade`(상위 서비스, D-33), `common`(도메인과 무관한 공통 코드).
   - 회차(Session)는 `course`에 둔다(D-19). 정원과 회차 행 락도 여기에 있다.
-  - 의존 방향은 `enrollment → course`만 허용한다. `course`는 `enrollment`를 참조하지 않는다(D-21).
+  - 도메인 간 의존 방향은 `enrollment → course`만 허용한다. `course`는 `enrollment`를 참조하지 않는다(D-21). 상위 서비스 `facade`는 `course`, `enrollment`를 참조할 수 있고, 도메인 패키지는 `facade`를 참조하지 않는다(D-33).
   - 과정 쪽 변경이 신청에 영향을 주는 작업은 상위 서비스가 한 트랜잭션에서 두 도메인을 차례로 호출해 처리한다. 대상은 과정 종료 시 회차 종료(D-10), 정원 증가 시 자동 승급(D-11), 정원 축소 검사(D-12)다. 도메인 이벤트는 쓰지 않는다.
   - 각 패키지의 `package-info.java`에 이 규칙이 적혀 있다.
 - **동시성(NFR-01):** 신청, 취소, 승급, 정원 변경은 회차 행에 비관적 락을 걸고 정원·대기 상한을 확인한다. 중복 신청 금지는 상태가 확정·대기인 행에만 거는 필터링된 유니크 인덱스로 막는다. 취소 후 재신청을 허용하기 때문이다(D-03). 대기 순번은 저장하지 않고 신청 순서로 계산한다(D-04).

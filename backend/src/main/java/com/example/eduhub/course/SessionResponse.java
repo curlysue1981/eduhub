@@ -5,7 +5,7 @@ import java.time.LocalDate;
 /**
  * 과정 상세의 회차 (FR-02).
  *
- * @param remainingSeats 남은 자리. 신청 기능이 아직 없어 지금은 정원과 같다. 3주차에 확정 신청 수를 뺀다
+ * @param remainingSeats 남은 자리. facade에서 확정 신청 수를 빼서 계산한다(D-33). 관리자 상세는 아직 정원 그대로다
  */
 public record SessionResponse(
     Long id,
@@ -23,5 +23,10 @@ public record SessionResponse(
         session.getCapacity(),
         session.getCapacity(),
         session.getStatus());
+  }
+
+  /** 남은 자리만 바꾼 사본을 돌려준다 (D-33). */
+  public SessionResponse withRemainingSeats(int remainingSeats) {
+    return new SessionResponse(id, startDate, place, capacity, remainingSeats, status);
   }
 }

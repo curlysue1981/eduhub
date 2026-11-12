@@ -67,6 +67,23 @@ export const CourseSummaryResponseStatusEnum = {
 
 export type CourseSummaryResponseStatusEnum = typeof CourseSummaryResponseStatusEnum[keyof typeof CourseSummaryResponseStatusEnum];
 
+export interface EnrollmentResponse {
+    'id'?: number;
+    'sessionId'?: number;
+    'employeeId'?: number;
+    'status'?: EnrollmentResponseStatusEnum;
+    'appliedAt'?: string;
+}
+
+export const EnrollmentResponseStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+
+export type EnrollmentResponseStatusEnum = typeof EnrollmentResponseStatusEnum[keyof typeof EnrollmentResponseStatusEnum];
+
 export interface PageResponseCourseSummaryResponse {
     'content'?: Array<CourseSummaryResponse>;
     'page'?: number;
@@ -1053,6 +1070,128 @@ export const GetAdminCoursesStatusEnum = {
     Closed: 'CLOSED',
 } as const;
 export type GetAdminCoursesStatusEnum = typeof GetAdminCoursesStatusEnum[keyof typeof GetAdminCoursesStatusEnum];
+
+
+/**
+ * EnrollmentApi - axios parameter creator
+ */
+export const EnrollmentApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * 회차에 신청한다. 정원이 남으면 확정(CONFIRMED)으로 등록한다. 시작일 당일부터는 신청할 수 없다 (D-30).
+         * @summary 수강 신청
+         * @param {number} sessionId 
+         * @param {number} xEmployeeId 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        applyEnrollment: async (sessionId: number, xEmployeeId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('applyEnrollment', 'sessionId', sessionId)
+            // verify required parameter 'xEmployeeId' is not null or undefined
+            assertParamExists('applyEnrollment', 'xEmployeeId', xEmployeeId)
+            const localVarPath = `/api/v1/sessions/{sessionId}/enrollments`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            if (xEmployeeId != null) {
+                localVarHeaderParameter['X-Employee-Id'] = typeof xEmployeeId === 'string'
+                    ? xEmployeeId
+                    : JSON.stringify(xEmployeeId, replaceWithSerializableTypeIfNeeded);
+            }
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * EnrollmentApi - functional programming interface
+ */
+export const EnrollmentApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = EnrollmentApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * 회차에 신청한다. 정원이 남으면 확정(CONFIRMED)으로 등록한다. 시작일 당일부터는 신청할 수 없다 (D-30).
+         * @summary 수강 신청
+         * @param {number} sessionId 
+         * @param {number} xEmployeeId 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async applyEnrollment(sessionId: number, xEmployeeId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnrollmentResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.applyEnrollment(sessionId, xEmployeeId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentApi.applyEnrollment']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * EnrollmentApi - factory interface
+ */
+export const EnrollmentApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = EnrollmentApiFp(configuration)
+    return {
+        /**
+         * 회차에 신청한다. 정원이 남으면 확정(CONFIRMED)으로 등록한다. 시작일 당일부터는 신청할 수 없다 (D-30).
+         * @summary 수강 신청
+         * @param {EnrollmentApiApplyEnrollmentRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        applyEnrollment(requestParameters: EnrollmentApiApplyEnrollmentRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnrollmentResponse> {
+            return localVarFp.applyEnrollment(requestParameters.sessionId, requestParameters.xEmployeeId, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * Request parameters for applyEnrollment operation in EnrollmentApi.
+ */
+export interface EnrollmentApiApplyEnrollmentRequest {
+    readonly sessionId: number
+
+    /**
+     * 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
+     */
+    readonly xEmployeeId: number
+}
+
+/**
+ * EnrollmentApi - object-oriented interface
+ */
+export class EnrollmentApi extends BaseAPI {
+    /**
+     * 회차에 신청한다. 정원이 남으면 확정(CONFIRMED)으로 등록한다. 시작일 당일부터는 신청할 수 없다 (D-30).
+     * @summary 수강 신청
+     * @param {EnrollmentApiApplyEnrollmentRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public applyEnrollment(requestParameters: EnrollmentApiApplyEnrollmentRequest, options?: RawAxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).applyEnrollment(requestParameters.sessionId, requestParameters.xEmployeeId, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
 
 
 /**

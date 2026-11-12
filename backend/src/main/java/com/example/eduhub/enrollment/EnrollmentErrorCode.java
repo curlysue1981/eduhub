@@ -1,0 +1,38 @@
+package com.example.eduhub.enrollment;
+
+import com.example.eduhub.common.error.ConflictException;
+
+/** 수강 신청의 409 오류 코드 (FR-04). 응답의 {@code code} 속성 값이다. */
+public final class EnrollmentErrorCode {
+
+  /** 회차가 모집 중이 아님 (D-07, D-10). */
+  public static final String SESSION_NOT_RECRUITING = "SESSION_NOT_RECRUITING";
+
+  /** 시작일 당일이거나 지남 (D-30). */
+  public static final String ENROLLMENT_PERIOD_OVER = "ENROLLMENT_PERIOD_OVER";
+
+  /** 같은 회차에 확정·대기 신청이 있음 (D-03). */
+  public static final String ALREADY_ENROLLED = "ALREADY_ENROLLED";
+
+  /** 정원이 참 (D-31). */
+  public static final String SESSION_FULL = "SESSION_FULL";
+
+  private EnrollmentErrorCode() {}
+
+  public static ConflictException sessionNotRecruiting(Long sessionId) {
+    return new ConflictException(SESSION_NOT_RECRUITING, "모집 중인 회차가 아닙니다. id=" + sessionId);
+  }
+
+  public static ConflictException enrollmentPeriodOver(Long sessionId) {
+    return new ConflictException(ENROLLMENT_PERIOD_OVER, "신청 기간이 지났습니다. id=" + sessionId);
+  }
+
+  public static ConflictException alreadyEnrolled(Long sessionId, Long employeeId) {
+    return new ConflictException(
+        ALREADY_ENROLLED, "이미 신청한 회차입니다. sessionId=" + sessionId + ", employeeId=" + employeeId);
+  }
+
+  public static ConflictException sessionFull(Long sessionId) {
+    return new ConflictException(SESSION_FULL, "정원이 찼습니다. id=" + sessionId);
+  }
+}
