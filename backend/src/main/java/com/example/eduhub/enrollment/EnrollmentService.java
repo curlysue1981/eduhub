@@ -10,13 +10,18 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 수강 신청 서비스 (FR-04, FR-05, NFR-01). 모든 판단은 회차 행 락을 잡은 뒤에 한다. */
+/** 수강 신청 서비스 (FR-04, FR-05, FR-06, NFR-01). 모든 판단은 회차 행 락을 잡은 뒤에 한다. */
 @Service
 public class EnrollmentService {
+
+  private static final Logger log = LoggerFactory.getLogger(EnrollmentService.class);
 
   static final String ACTIVE_UNIQUE_INDEX = "ux_enrollment_session_employee_active";
 
@@ -110,6 +115,93 @@ public class EnrollmentService {
       return EnrollmentResponse.from(e, ahead);
     }
     return EnrollmentResponse.from(e);
+  }
+
+  /**
+   * 본인의 신청을 취소하고, 확정을 취소했으면 대기 1순위를 승급한다 (FR-06, D-01, D-02, D-06, D-08, D-41).
+   *
+   * <p>순서: 회차 ID만 읽기 → 회차 행 락 → 신청 읽기 → 본인 → 상태 → 기한 → 취소·flush → (확정이었으면) 승급. 락 전에 엔티티를 읽으면 동시 이중
+   * 취소에서 낡은 상태를 볼 수 있으므로 신청은 락 뒤에 처음 읽는다(NFR-01). 회차 락 뒤에 과정 락은 잡지 않는다(과정 종료와 교착 방지).
+   *
+   * <p>같은 클래스의 {@link #promoteWaiting}을 직접 호출해 프록시를 거치지 않는다. 이미 이 메서드의 트랜잭션 안이고, 회차 락 재요청은 같은
+   * 트랜잭션에서 그대로 지나가기 때문이다.
+   *
+   * @throws EnrollmentNotFoundException 신청이 없거나 본인 것이 아닐 때 (D-41, 같은 응답)
+   * @throws com.example.eduhub.common.error.ConflictException 이미 취소·수료함(NOT_CANCELLABLE), 회차 시작일
+   *     당일이거나 지남(CANCEL_PERIOD_OVER)
+   */
+  @Transactional
+  public EnrollmentResponse cancel(Long enrollmentId, Long employeeId) {
+    Long sessionId =
+        enrollmentRepository
+            .findSessionIdById(enrollmentId)
+            .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+    CourseSession session =
+        courseSessionRepository
+            .findByIdForUpdate(sessionId)
+            .orElseThrow(() -> new SessionNotFoundException(sessionId));
+
+    Enrollment enrollment =
+        enrollmentRepository
+            .findById(enrollmentId)
+            .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+    if (!employeeId.equals(enrollment.getEmployeeId())) {
+      throw new EnrollmentNotFoundException(enrollmentId);
+    }
+    EnrollmentStatus before = enrollment.getStatus();
+    if (before != EnrollmentStatus.CONFIRMED && before != EnrollmentStatus.WAITING) {
+      throw EnrollmentErrorCode.notCancellable(enrollmentId);
+    }
+    if (!session.getStartDate().isAfter(LocalDate.now(clock))) {
+      throw EnrollmentErrorCode.cancelPeriodOver(enrollmentId);
+    }
+
+    enrollment.cancel();
+    enrollmentRepository.flush();
+    if (before == EnrollmentStatus.CONFIRMED) {
+      promoteWaiting(sessionId);
+    }
+    return EnrollmentResponse.from(enrollment);
+  }
+
+  /**
+   * 빈자리만큼 대기자를 대기 순서대로 확정으로 승급한다 (FR-06, D-06, D-08, D-11, D-34, D-40).
+   *
+   * <p>취소(FR-06)와 정원 증가(D-11, {@code SessionAdminFacade})가 같이 쓴다. 호출자 트랜잭션에 참여한다. 회차가 모집 중이 아니면
+   * 승급하지 않는다(D-08). 승급은 대기 수를 줄이므로 대기 상한 검사를 하지 않는다.
+   *
+   * @return 승급한 건수
+   * @throws SessionNotFoundException 회차가 없을 때
+   */
+  @Transactional
+  public int promoteWaiting(Long sessionId) {
+    CourseSession session =
+        courseSessionRepository
+            .findByIdForUpdate(sessionId)
+            .orElseThrow(() -> new SessionNotFoundException(sessionId));
+    if (session.getStatus() != SessionStatus.RECRUITING) {
+      return 0;
+    }
+    long confirmed =
+        enrollmentRepository.countBySessionIdAndStatus(sessionId, EnrollmentStatus.CONFIRMED);
+    long vacancy = session.getCapacity() - confirmed;
+    if (vacancy <= 0) {
+      return 0;
+    }
+    List<Enrollment> targets =
+        enrollmentRepository.findBySessionIdAndStatusOrderByAppliedAtAscIdAsc(
+            sessionId, EnrollmentStatus.WAITING, PageRequest.of(0, (int) vacancy));
+    for (Enrollment e : targets) {
+      e.promote();
+      // TODO(FR-09): 알림 DB 기록
+      log.info(
+          "대기 승급 enrollmentId={} sessionId={} employeeId={}",
+          e.getId(),
+          sessionId,
+          e.getEmployeeId());
+    }
+    enrollmentRepository.flush();
+    return targets.size();
   }
 
   /**

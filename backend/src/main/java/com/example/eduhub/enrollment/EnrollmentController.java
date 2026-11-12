@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 수강 신청 API (FR-04, FR-05). 인증(D-16)이 생기기 전까지 신청자는 {@code X-Employee-Id} 헤더로 받는다 (D-32).
+ * 수강 신청 API (FR-04, FR-05, FR-06). 인증(D-16)이 생기기 전까지 신청자는 {@code X-Employee-Id} 헤더로 받는다 (D-32).
  *
  * <p>Controller는 Service만 호출한다. 정원 확인과 락은 {@link EnrollmentService}가 맡는다 (NFR-01).
  */
@@ -109,5 +109,47 @@ public class EnrollmentController {
           @Positive
           Long employeeId) {
     return enrollmentService.get(enrollmentId, employeeId);
+  }
+
+  // TODO(NFR-03): D-16 인증 구현 시 X-Employee-Id 대신 로그인 사용자로 바꾼다 (D-32).
+  // X-Employee-Id는 누구나 위조할 수 있는 임시 헤더다. 운영 배포 금지.
+  @Operation(
+      summary = "수강 신청 취소",
+      description =
+          "본인의 확정·대기 신청을 취소한다(D-01). 회차 시작일 전날까지 가능(D-02). "
+              + "확정을 취소하면 모집 중 회차에서 대기 1순위가 자동 확정된다(D-06, D-08). "
+              + "응답의 waitingNumber는 null이다.")
+  @ApiResponse(responseCode = "200", description = "취소됨")
+  @ApiResponse(
+      responseCode = "400",
+      description = "X-Employee-Id 헤더가 없거나 숫자가 아니거나 0 이하",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "신청이 없거나 본인 신청이 아님",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "취소할 수 없음. 응답의 code: NOT_CANCELLABLE(이미 취소·수료), CANCEL_PERIOD_OVER(취소 기간 지남)",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = CodedProblemDetail.class)))
+  @PostMapping("/enrollments/{enrollmentId}/cancel")
+  public EnrollmentResponse cancelEnrollment(
+      @PathVariable Long enrollmentId,
+      @Parameter(
+              in = ParameterIn.HEADER,
+              description = "임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지")
+          @RequestHeader("X-Employee-Id")
+          @Positive
+          Long employeeId) {
+    return enrollmentService.cancel(enrollmentId, employeeId);
   }
 }

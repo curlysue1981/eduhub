@@ -3,6 +3,8 @@ package com.example.eduhub.enrollment;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,6 +36,14 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
       @Param("sessionId") Long sessionId,
       @Param("appliedAt") LocalDateTime appliedAt,
       @Param("id") Long id);
+
+  /** 락 전에 엔티티를 영속성 컨텍스트에 올리지 않으려고 회차 ID만 읽는다 (NFR-01). */
+  @Query("select e.sessionId from Enrollment e where e.id = :id")
+  Optional<Long> findSessionIdById(@Param("id") Long id);
+
+  /** 대기 순서 D-34·D-40. 회차 락 안에서만 호출한다. */
+  List<Enrollment> findBySessionIdAndStatusOrderByAppliedAtAscIdAsc(
+      Long sessionId, EnrollmentStatus status, Pageable pageable);
 
   /** 회차별 신청 수 집계 행. */
   interface SessionCount {

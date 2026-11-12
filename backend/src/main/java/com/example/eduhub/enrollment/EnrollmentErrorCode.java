@@ -17,6 +17,12 @@ public final class EnrollmentErrorCode {
   /** 정원과 대기 상한이 모두 참 (D-05, D-35). */
   public static final String WAITLIST_FULL = "WAITLIST_FULL";
 
+  /** 취소할 수 없는 상태: 이미 취소됐거나 수료함 (D-01). */
+  public static final String NOT_CANCELLABLE = "NOT_CANCELLABLE";
+
+  /** 회차 시작일 당일이거나 지남 (D-02). */
+  public static final String CANCEL_PERIOD_OVER = "CANCEL_PERIOD_OVER";
+
   private EnrollmentErrorCode() {}
 
   public static ConflictException sessionNotRecruiting(Long sessionId) {
@@ -34,5 +40,13 @@ public final class EnrollmentErrorCode {
 
   public static ConflictException waitlistFull(Long sessionId) {
     return new ConflictException(WAITLIST_FULL, "정원과 대기 인원이 모두 찼습니다. id=" + sessionId);
+  }
+
+  public static ConflictException notCancellable(Long enrollmentId) {
+    return new ConflictException(NOT_CANCELLABLE, "취소할 수 없는 신청입니다. id=" + enrollmentId);
+  }
+
+  public static ConflictException cancelPeriodOver(Long enrollmentId) {
+    return new ConflictException(CANCEL_PERIOD_OVER, "취소 기간이 지났습니다. id=" + enrollmentId);
   }
 }

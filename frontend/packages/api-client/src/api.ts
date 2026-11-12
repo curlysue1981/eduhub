@@ -655,7 +655,7 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
-         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12).
+         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12). 정원을 늘리면 모집 중 회차에서 대기자를 순서대로 자동 승급한다(D-11).
          * @summary 회차 수정
          * @param {number} sessionId 
          * @param {SessionRequest} sessionRequest 
@@ -800,7 +800,7 @@ export const CourseAdminApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12).
+         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12). 정원을 늘리면 모집 중 회차에서 대기자를 순서대로 자동 승급한다(D-11).
          * @summary 회차 수정
          * @param {number} sessionId 
          * @param {SessionRequest} sessionRequest 
@@ -893,7 +893,7 @@ export const CourseAdminApiFactory = function (configuration?: Configuration, ba
             return localVarFp.updateCourse(requestParameters.courseId, requestParameters.courseRequest, options).then((request) => request(axios, basePath));
         },
         /**
-         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12).
+         * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12). 정원을 늘리면 모집 중 회차에서 대기자를 순서대로 자동 승급한다(D-11).
          * @summary 회차 수정
          * @param {CourseAdminApiUpdateSessionRequest} requestParameters Request parameters.
          * @param {*} [options] Override http request option.
@@ -1072,7 +1072,7 @@ export class CourseAdminApi extends BaseAPI {
     }
 
     /**
-     * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12).
+     * 시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). 정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12). 정원을 늘리면 모집 중 회차에서 대기자를 순서대로 자동 승급한다(D-11).
      * @summary 회차 수정
      * @param {CourseAdminApiUpdateSessionRequest} requestParameters Request parameters.
      * @param {*} [options] Override http request option.
@@ -1110,6 +1110,48 @@ export const EnrollmentApiAxiosParamCreator = function (configuration?: Configur
             assertParamExists('applyEnrollment', 'xEmployeeId', xEmployeeId)
             const localVarPath = `/api/v1/sessions/{sessionId}/enrollments`
                 .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            localVarHeaderParameter['Accept'] = '*/*,application/problem+json';
+
+            if (xEmployeeId != null) {
+                localVarHeaderParameter['X-Employee-Id'] = typeof xEmployeeId === 'string'
+                    ? xEmployeeId
+                    : JSON.stringify(xEmployeeId, replaceWithSerializableTypeIfNeeded);
+            }
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 본인의 확정·대기 신청을 취소한다(D-01). 회차 시작일 전날까지 가능(D-02). 확정을 취소하면 모집 중 회차에서 대기 1순위가 자동 확정된다(D-06, D-08). 응답의 waitingNumber는 null이다.
+         * @summary 수강 신청 취소
+         * @param {number} enrollmentId 
+         * @param {number} xEmployeeId 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelEnrollment: async (enrollmentId: number, xEmployeeId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'enrollmentId' is not null or undefined
+            assertParamExists('cancelEnrollment', 'enrollmentId', enrollmentId)
+            // verify required parameter 'xEmployeeId' is not null or undefined
+            assertParamExists('cancelEnrollment', 'xEmployeeId', xEmployeeId)
+            const localVarPath = `/api/v1/enrollments/{enrollmentId}/cancel`
+                .replace('{enrollmentId}', encodeURIComponent(String(enrollmentId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -1203,6 +1245,20 @@ export const EnrollmentApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 본인의 확정·대기 신청을 취소한다(D-01). 회차 시작일 전날까지 가능(D-02). 확정을 취소하면 모집 중 회차에서 대기 1순위가 자동 확정된다(D-06, D-08). 응답의 waitingNumber는 null이다.
+         * @summary 수강 신청 취소
+         * @param {number} enrollmentId 
+         * @param {number} xEmployeeId 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async cancelEnrollment(enrollmentId: number, xEmployeeId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<EnrollmentResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.cancelEnrollment(enrollmentId, xEmployeeId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentApi.cancelEnrollment']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 본인 신청 하나를 조회한다. 대기 중이면 현재 대기 순번을 준다 (D-04, D-36).
          * @summary 수강 신청 조회
          * @param {number} enrollmentId 
@@ -1236,6 +1292,16 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
             return localVarFp.applyEnrollment(requestParameters.sessionId, requestParameters.xEmployeeId, options).then((request) => request(axios, basePath));
         },
         /**
+         * 본인의 확정·대기 신청을 취소한다(D-01). 회차 시작일 전날까지 가능(D-02). 확정을 취소하면 모집 중 회차에서 대기 1순위가 자동 확정된다(D-06, D-08). 응답의 waitingNumber는 null이다.
+         * @summary 수강 신청 취소
+         * @param {EnrollmentApiCancelEnrollmentRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        cancelEnrollment(requestParameters: EnrollmentApiCancelEnrollmentRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnrollmentResponse> {
+            return localVarFp.cancelEnrollment(requestParameters.enrollmentId, requestParameters.xEmployeeId, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 본인 신청 하나를 조회한다. 대기 중이면 현재 대기 순번을 준다 (D-04, D-36).
          * @summary 수강 신청 조회
          * @param {EnrollmentApiGetEnrollmentRequest} requestParameters Request parameters.
@@ -1253,6 +1319,18 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
  */
 export interface EnrollmentApiApplyEnrollmentRequest {
     readonly sessionId: number
+
+    /**
+     * 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
+     */
+    readonly xEmployeeId: number
+}
+
+/**
+ * Request parameters for cancelEnrollment operation in EnrollmentApi.
+ */
+export interface EnrollmentApiCancelEnrollmentRequest {
+    readonly enrollmentId: number
 
     /**
      * 임시 사원 ID. 1 이상. 위조 가능한 임시 헤더(D-32)이므로 운영 배포 금지
@@ -1285,6 +1363,17 @@ export class EnrollmentApi extends BaseAPI {
      */
     public applyEnrollment(requestParameters: EnrollmentApiApplyEnrollmentRequest, options?: RawAxiosRequestConfig) {
         return EnrollmentApiFp(this.configuration).applyEnrollment(requestParameters.sessionId, requestParameters.xEmployeeId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 본인의 확정·대기 신청을 취소한다(D-01). 회차 시작일 전날까지 가능(D-02). 확정을 취소하면 모집 중 회차에서 대기 1순위가 자동 확정된다(D-06, D-08). 응답의 waitingNumber는 null이다.
+     * @summary 수강 신청 취소
+     * @param {EnrollmentApiCancelEnrollmentRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public cancelEnrollment(requestParameters: EnrollmentApiCancelEnrollmentRequest, options?: RawAxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).cancelEnrollment(requestParameters.enrollmentId, requestParameters.xEmployeeId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

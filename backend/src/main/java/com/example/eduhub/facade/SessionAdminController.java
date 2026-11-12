@@ -51,7 +51,8 @@ public class SessionAdminController {
       summary = "회차 수정",
       description =
           "시작일, 장소, 정원을 바꾼다. 종료된 회차는 수정할 수 없고, 시작일을 바꾸면 오늘 이후여야 한다 (D-29). "
-              + "정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12).")
+              + "정원을 줄이면 확정 수와 대기 수가 새 정원·새 대기 상한 안이어야 한다 (D-12). "
+              + "정원을 늘리면 모집 중 회차에서 대기자를 순서대로 자동 승급한다(D-11).")
   @ApiResponse(responseCode = "200", description = "수정됨")
   @ApiResponse(
       responseCode = "409",

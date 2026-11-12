@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -328,6 +330,235 @@ class EnrollmentServiceTest {
             enrollmentRepository.countBySessionIdAndStatus(
                 session.getId(), EnrollmentStatus.CONFIRMED))
         .isEqualTo(3);
+  }
+
+  // ---- FR-06 취소·승급 ----
+
+  private static final LocalDateTime BASE = LocalDateTime.of(2026, 11, 1, 9, 0);
+
+  private Enrollment confirmed(Long sessionId, long employeeId) {
+    return enrollmentRepository.saveAndFlush(Enrollment.confirm(sessionId, employeeId, BASE));
+  }
+
+  private Enrollment waiting(Long sessionId, long employeeId, LocalDateTime appliedAt) {
+    return enrollmentRepository.saveAndFlush(Enrollment.waitlist(sessionId, employeeId, appliedAt));
+  }
+
+  private EnrollmentStatus statusOf(Long enrollmentId) {
+    entityManager.flush();
+    entityManager.clear();
+    return enrollmentRepository.findById(enrollmentId).orElseThrow().getStatus();
+  }
+
+  private long count(Long sessionId, EnrollmentStatus status) {
+    return enrollmentRepository.countBySessionIdAndStatus(sessionId, status);
+  }
+
+  @Test
+  void cancel_confirmedWithoutWaiting_cancels() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    Enrollment e = confirmed(session.getId(), 1L);
+
+    EnrollmentResponse response = enrollmentService.cancel(e.getId(), 1L);
+
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(response.waitingNumber()).isNull();
+    assertThat(statusOf(e.getId())).isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(count(session.getId(), EnrollmentStatus.CONFIRMED)).isZero();
+  }
+
+  @Test
+  void cancel_confirmed_promotesEarliestWaiting() {
+    CourseSession session = newSession(TODAY.plusDays(7), 2);
+    Enrollment a = confirmed(session.getId(), 1L);
+    confirmed(session.getId(), 2L);
+    Enrollment late = waiting(session.getId(), 4L, BASE.plusMinutes(5));
+    Enrollment early = waiting(session.getId(), 3L, BASE.plusMinutes(1));
+
+    enrollmentService.cancel(a.getId(), 1L);
+
+    assertThat(statusOf(early.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(statusOf(late.getId())).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(count(session.getId(), EnrollmentStatus.CONFIRMED)).isEqualTo(2);
+  }
+
+  @Test
+  void cancel_confirmed_sameAppliedAt_promotesLowerId() {
+    CourseSession session = newSession(TODAY.plusDays(7), 2);
+    Enrollment a = confirmed(session.getId(), 1L);
+    confirmed(session.getId(), 2L);
+    Enrollment first = waiting(session.getId(), 3L, BASE.plusMinutes(1));
+    Enrollment second = waiting(session.getId(), 4L, BASE.plusMinutes(1));
+
+    enrollmentService.cancel(a.getId(), 1L);
+
+    assertThat(first.getId()).isLessThan(second.getId());
+    assertThat(statusOf(first.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(statusOf(second.getId())).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void cancel_waiting_doesNotPromote() {
+    CourseSession session = newSession(TODAY.plusDays(7), 2);
+    confirmed(session.getId(), 1L);
+    confirmed(session.getId(), 2L);
+    Enrollment w1 = waiting(session.getId(), 3L, BASE.plusMinutes(1));
+    Enrollment w2 = waiting(session.getId(), 4L, BASE.plusMinutes(2));
+    assertThat(enrollmentService.get(w2.getId(), 4L).waitingNumber()).isEqualTo(2);
+
+    EnrollmentResponse response = enrollmentService.cancel(w1.getId(), 3L);
+
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(count(session.getId(), EnrollmentStatus.CONFIRMED)).isEqualTo(2);
+    assertThat(
+            enrollmentRepository.countWaitingAhead(session.getId(), w2.getAppliedAt(), w2.getId()))
+        .isZero();
+    assertThat(enrollmentService.get(w2.getId(), 4L).waitingNumber()).isEqualTo(1);
+  }
+
+  @Test
+  void cancel_waiting_thenApplyAgain_succeeds() {
+    CourseSession session = newSession(TODAY.plusDays(7), 2);
+    confirmed(session.getId(), 1L);
+    confirmed(session.getId(), 2L);
+    Enrollment w = waiting(session.getId(), 3L, BASE.plusMinutes(1));
+
+    enrollmentService.cancel(w.getId(), 3L);
+    EnrollmentResponse again = enrollmentService.apply(session.getId(), 3L);
+
+    assertThat(again.status()).isEqualTo(EnrollmentStatus.WAITING);
+    assertThat(again.waitingNumber()).isEqualTo(1);
+    assertThat(again.id()).isNotEqualTo(w.getId());
+  }
+
+  @Test
+  void cancel_registrationClosed_cancelsWithoutPromotion() {
+    CourseSession session = newSession(TODAY.plusDays(7), 1);
+    Enrollment a = confirmed(session.getId(), 1L);
+    Enrollment w = waiting(session.getId(), 2L, BASE.plusMinutes(1));
+    session.closeRegistration();
+    entityManager.flush();
+
+    EnrollmentResponse response = enrollmentService.cancel(a.getId(), 1L);
+
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(statusOf(w.getId())).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void cancel_ended_cancelsWithoutPromotion() {
+    CourseSession session = newSession(TODAY.plusDays(7), 1);
+    Enrollment a = confirmed(session.getId(), 1L);
+    Enrollment w = waiting(session.getId(), 2L, BASE.plusMinutes(1));
+    session.end();
+    entityManager.flush();
+
+    EnrollmentResponse response = enrollmentService.cancel(a.getId(), 1L);
+
+    assertThat(response.status()).isEqualTo(EnrollmentStatus.CANCELLED);
+    assertThat(statusOf(w.getId())).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void cancel_startsToday_throwsCancelPeriodOver() {
+    CourseSession session = newSession(TODAY, 3);
+    Enrollment e = confirmed(session.getId(), 1L);
+
+    assertConflict(
+        () -> enrollmentService.cancel(e.getId(), 1L), EnrollmentErrorCode.CANCEL_PERIOD_OVER);
+    assertThat(statusOf(e.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+  }
+
+  @Test
+  void cancel_startsTomorrow_cancels() {
+    CourseSession session = newSession(TODAY.plusDays(1), 3);
+    Enrollment e = confirmed(session.getId(), 1L);
+
+    assertThat(enrollmentService.cancel(e.getId(), 1L).status())
+        .isEqualTo(EnrollmentStatus.CANCELLED);
+  }
+
+  @Test
+  void cancel_otherEmployee_throwsNotFound_andKeepsStatus() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    Enrollment e = confirmed(session.getId(), 1L);
+
+    assertThatThrownBy(() -> enrollmentService.cancel(e.getId(), 2L))
+        .isInstanceOf(EnrollmentNotFoundException.class)
+        .hasMessage("신청을 찾을 수 없습니다. id=" + e.getId());
+    assertThat(statusOf(e.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+  }
+
+  @Test
+  void cancel_unknown_throwsNotFound() {
+    assertThatThrownBy(() -> enrollmentService.cancel(-1L, 1L))
+        .isInstanceOf(EnrollmentNotFoundException.class)
+        .hasMessage("신청을 찾을 수 없습니다. id=-1");
+  }
+
+  @Test
+  void cancel_alreadyCancelled_throwsNotCancellable() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    Enrollment e = confirmed(session.getId(), 1L);
+    enrollmentService.cancel(e.getId(), 1L);
+
+    assertConflict(
+        () -> enrollmentService.cancel(e.getId(), 1L), EnrollmentErrorCode.NOT_CANCELLABLE);
+  }
+
+  @Test
+  void cancel_completed_throwsNotCancellable() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    insertNative(session.getId(), 1L, "COMPLETED");
+    Long id =
+        enrollmentRepository
+            .findBySessionIdAndStatusOrderByAppliedAtAscIdAsc(
+                session.getId(), EnrollmentStatus.COMPLETED, PageRequest.of(0, 1))
+            .get(0)
+            .getId();
+
+    assertConflict(() -> enrollmentService.cancel(id, 1L), EnrollmentErrorCode.NOT_CANCELLABLE);
+    assertThat(statusOf(id)).isEqualTo(EnrollmentStatus.COMPLETED);
+  }
+
+  @Test
+  void cancel_thenApplyAgain_confirms() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    Enrollment e = confirmed(session.getId(), 1L);
+
+    enrollmentService.cancel(e.getId(), 1L);
+    EnrollmentResponse again = enrollmentService.apply(session.getId(), 1L);
+
+    assertThat(again.status()).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(again.id()).isNotEqualTo(e.getId());
+  }
+
+  @Test
+  void promoteWaiting_fillsUpToCapacity() {
+    CourseSession session = newSession(TODAY.plusDays(7), 3);
+    confirmed(session.getId(), 1L);
+    List<Enrollment> ws =
+        List.of(
+            waiting(session.getId(), 2L, BASE.plusMinutes(1)),
+            waiting(session.getId(), 3L, BASE.plusMinutes(2)),
+            waiting(session.getId(), 4L, BASE.plusMinutes(3)));
+
+    int promoted = enrollmentService.promoteWaiting(session.getId());
+
+    assertThat(promoted).isEqualTo(2);
+    assertThat(statusOf(ws.get(0).getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(statusOf(ws.get(1).getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(statusOf(ws.get(2).getId())).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void promoteWaiting_noVacancy_returnsZero() {
+    CourseSession session = newSession(TODAY.plusDays(7), 1);
+    confirmed(session.getId(), 1L);
+    Enrollment w = waiting(session.getId(), 2L, BASE.plusMinutes(1));
+
+    assertThat(enrollmentService.promoteWaiting(session.getId())).isZero();
+    assertThat(statusOf(w.getId())).isEqualTo(EnrollmentStatus.WAITING);
   }
 
   @Test

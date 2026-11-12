@@ -10,7 +10,9 @@ import com.example.eduhub.course.CourseSession;
 import com.example.eduhub.course.SessionNotFoundException;
 import com.example.eduhub.course.SessionRequest;
 import com.example.eduhub.course.SessionResponse;
+import com.example.eduhub.enrollment.Enrollment;
 import com.example.eduhub.enrollment.EnrollmentService;
+import com.example.eduhub.enrollment.EnrollmentStatus;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,7 +30,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 /**
  * 회차 수정 상위 서비스(D-12, D-37)를 개발 SQL Server(D-24)에서 확인한다. 정원 축소 검사(확정·대기 상한), 증가 시 검사 생략, 종료 회차의 기존
- * 409 우선, 없는 회차 404를 본다. 테스트 데이터는 롤백된다.
+ * 409 우선, 없는 회차 404, 정원 증가 시 대기 승급과 남은 자리(D-11, D-43)를 본다. 테스트 데이터는 롤백된다.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -216,5 +218,73 @@ class SessionAdminFacadeTest {
   void updateSession_unknown_throwsNotFound() {
     assertThatThrownBy(() -> facade.updateSession(-1L, request(5)))
         .isInstanceOf(SessionNotFoundException.class);
+  }
+
+  /** 대기 행을 Enrollment.waitlist로 저장한다. appliedAt은 마이크로초 이하가 없는 값이다. */
+  private Enrollment saveWaiting(Long sessionId, long employeeId, int minute) {
+    return entityManager.persistAndFlush(
+        Enrollment.waitlist(sessionId, employeeId, LocalDateTime.of(2026, 11, 1, 9, minute)));
+  }
+
+  private EnrollmentStatus statusOf(Long enrollmentId) {
+    entityManager.flush();
+    entityManager.clear();
+    return entityManager.find(Enrollment.class, enrollmentId).getStatus();
+  }
+
+  @Test
+  void updateSession_increaseCapacity_promotesWaitingInOrder() {
+    CourseSession session = newSession(4);
+    applyConfirmed(session.getId(), 4);
+    Enrollment w1 = saveWaiting(session.getId(), 2001L, 0);
+    Enrollment w2 = saveWaiting(session.getId(), 2002L, 1);
+
+    SessionResponse response = facade.updateSession(session.getId(), request(6));
+
+    assertThat(response.capacity()).isEqualTo(6);
+    assertThat(response.remainingSeats()).isZero();
+    assertThat(statusOf(w1.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(statusOf(w2.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+  }
+
+  @Test
+  void updateSession_increaseCapacityPartially_promotesFirstOnly() {
+    CourseSession session = newSession(4);
+    applyConfirmed(session.getId(), 4);
+    Enrollment w1 = saveWaiting(session.getId(), 2001L, 0);
+    Enrollment w2 = saveWaiting(session.getId(), 2002L, 1);
+
+    SessionResponse response = facade.updateSession(session.getId(), request(5));
+
+    assertThat(response.remainingSeats()).isZero();
+    assertThat(statusOf(w1.getId())).isEqualTo(EnrollmentStatus.CONFIRMED);
+    assertThat(statusOf(w2.getId())).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void updateSession_increaseCapacityClosedRegistration_doesNotPromote() {
+    CourseSession session = newSession(4);
+    applyConfirmed(session.getId(), 4);
+    Enrollment w1 = saveWaiting(session.getId(), 2001L, 0);
+    session.closeRegistration();
+    entityManager.flush();
+
+    SessionResponse response = facade.updateSession(session.getId(), request(6));
+
+    // D-08: 마감 회차는 승급하지 않는다. 남은 자리는 새 정원 - 확정
+    assertThat(response.remainingSeats()).isEqualTo(2);
+    assertThat(statusOf(w1.getId())).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void updateSession_placeOnly_returnsRemainingSeats() {
+    CourseSession session = newSession(5);
+    applyConfirmed(session.getId(), 2);
+
+    SessionResponse response =
+        facade.updateSession(session.getId(), new SessionRequest(startDate(), "B", 5));
+
+    assertThat(response.place()).isEqualTo("B");
+    assertThat(response.remainingSeats()).isEqualTo(3);
   }
 }
