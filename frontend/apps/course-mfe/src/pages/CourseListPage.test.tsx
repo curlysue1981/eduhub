@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCourses } from '../hooks/useCourses';
 import CourseListPage from './CourseListPage';
@@ -22,6 +23,21 @@ const loaded = {
   error: null,
 };
 
+function DetailProbe() {
+  return <div>상세 화면 {useParams().id}</div>;
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<CourseListPage />} />
+        <Route path="/courses/:id" element={<DetailProbe />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 describe('CourseListPage', () => {
   beforeEach(() => {
     mockedUseCourses.mockReset();
@@ -30,7 +46,7 @@ describe('CourseListPage', () => {
   it('목록을 렌더링한다', () => {
     mockedUseCourses.mockReturnValue(loaded);
 
-    render(<CourseListPage />);
+    renderPage();
 
     expect(screen.getByText('자바 기초')).toBeInTheDocument();
     expect(screen.getByText('신임 팀장 코칭')).toBeInTheDocument();
@@ -41,7 +57,7 @@ describe('CourseListPage', () => {
   it('에러 메시지를 보여 준다', () => {
     mockedUseCourses.mockReturnValue({ data: null, loading: false, error: new Error('Network Error') });
 
-    render(<CourseListPage />);
+    renderPage();
 
     expect(screen.getByRole('alert')).toHaveTextContent('과정 목록을 불러오지 못했습니다: Network Error');
   });
@@ -49,7 +65,7 @@ describe('CourseListPage', () => {
   it('불러오는 중에는 진행 표시를 보여 준다', () => {
     mockedUseCourses.mockReturnValue({ data: null, loading: true, error: null });
 
-    render(<CourseListPage />);
+    renderPage();
 
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
@@ -57,7 +73,7 @@ describe('CourseListPage', () => {
   it('검색하면 첫 페이지로 돌아간다', async () => {
     mockedUseCourses.mockReturnValue({ ...loaded, data: { ...loaded.data, totalElements: 100 } });
     const user = userEvent.setup();
-    render(<CourseListPage />);
+    renderPage();
 
     await user.click(screen.getByRole('button', { name: /next page/i }));
     expect(mockedUseCourses).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
@@ -65,5 +81,15 @@ describe('CourseListPage', () => {
     await user.type(screen.getByLabelText('과정명'), '자바');
     await user.click(screen.getByRole('button', { name: '검색' }));
     expect(mockedUseCourses).toHaveBeenLastCalledWith({ keyword: '자바', category: '', page: 0, size: 20 });
+  });
+
+  it('행을 누르면 상세로 이동한다', async () => {
+    mockedUseCourses.mockReturnValue(loaded);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByText('신임 팀장 코칭'));
+
+    expect(screen.getByText('상세 화면 2')).toBeInTheDocument();
   });
 });

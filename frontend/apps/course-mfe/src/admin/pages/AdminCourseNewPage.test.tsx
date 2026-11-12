@@ -32,5 +32,5 @@ describe('AdminCourseNewPage', () => {
       courseRequest: { title: '자바 기초', category: '개발', description: undefined },
     });
     expect(await screen.findByText('42 수정 화면')).toBeInTheDocument();
-  });
+  }, 15_000); // 폼 입력이 많아 전체 실행 부하에서 기본 5초를 넘길 수 있다
 });

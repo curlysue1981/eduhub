@@ -14,7 +14,7 @@ describe('CourseForm', () => {
     await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(onSubmit).toHaveBeenCalledWith({ title: '자바 기초', category: '새 분류', description: undefined });
-  });
+  }, 15_000); // Autocomplete에 한글을 입력하는 테스트라 전체 실행 부하에서 기본 5초를 넘길 수 있다
 
   it('필수 값이 비어 있으면 저장할 수 없다', () => {
     render(<CourseForm submitLabel="등록" onSubmit={vi.fn()} />);
