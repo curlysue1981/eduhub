@@ -13,7 +13,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -50,19 +49,5 @@ public class CourseController {
       @ParameterObject @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC)
           Pageable pageable) {
     return courseQueryService.findCourses(keyword, category, pageable);
-  }
-
-  @Operation(summary = "과정 상세 조회", description = "과정 정보와 회차 목록(시작일 순)을 조회한다. 종료된 과정도 조회된다.")
-  @ApiResponse(responseCode = "200", description = "조회 성공")
-  @ApiResponse(
-      responseCode = "404",
-      description = "과정이 없음",
-      content =
-          @Content(
-              mediaType = "application/problem+json",
-              schema = @Schema(implementation = ProblemDetail.class)))
-  @GetMapping("/{id}")
-  public CourseDetailResponse getCourse(@PathVariable Long id) {
-    return courseQueryService.getCourse(id);
   }
 }

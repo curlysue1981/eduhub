@@ -14,8 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>락 경계(NFR-01): 과정 수정·종료와 회차 추가는 과정 행에, 회차 수정·마감·종료는 회차 행에 비관적 락을 건다. 과정 종료는 과정 행 락을 잡은 뒤 미종료 회차
  * 행에도 락을 걸고 종료한다(D-10). 상태 충돌은 {@link ConflictException}(409)으로 알린다.
  *
- * <p>신청 도메인이 생기면(3주차) 정원 변경 시 D-12 검사와 D-11 승급은 enrollment를 아는 상위 서비스가 같은 트랜잭션에서 이 서비스와 함께
- * 호출한다(D-21, D-28). 이 서비스는 enrollment를 참조하지 않는다.
+ * <p>정원 변경 시 D-12 검사(FR-05)와 D-11 승급(FR-06)은 enrollment를 아는 상위 서비스(facade)가 같은 트랜잭션에서 이 서비스와 함께
+ * 호출한다(D-21, D-37, D-43). 이 서비스는 enrollment를 참조하지 않는다.
  */
 @Service
 @Transactional
@@ -98,7 +98,8 @@ public class CourseAdminService {
   /**
    * 회차의 시작일, 장소, 정원을 수정한다. 시작일을 바꿀 때만 과거 날짜를 검사한다 (D-29).
    *
-   * <p>정원 변경은 회차 행 락 안에서 한다. 신청이 아직 없으므로 D-11·D-12는 할 일이 없다 (D-28).
+   * <p>정원 변경은 회차 행 락 안에서 한다. 신청 도메인(FR-04)은 생겼지만 D-12 정원 축소 검사는 FR-05(D-37), D-11 승급은 FR-06(D-43)에서
+   * facade로 연결한다. 그때까지 정원을 줄이면 확정자 수가 정원을 넘을 수 있다.
    *
    * @throws SessionNotFoundException 회차가 없을 때
    * @throws ConflictException 종료된 회차일 때 (D-29)
@@ -112,7 +113,8 @@ public class CourseAdminService {
     if (!Objects.equals(session.getStartDate(), request.startDate())) {
       validateNotPast(request.startDate());
     }
-    // TODO(3주차, D-28): 상위 서비스가 정원 축소 시 D-12 검사, 증가 시 D-11 승급을 같은 트랜잭션에서 호출한다
+    // TODO(D-37, D-43): FR-05가 정원 축소 시 D-12 검사를(D-37), FR-06이 증가 시 D-11 승급을(D-43) facade에서 같은
+    // 트랜잭션으로 호출한다
     session.update(request.startDate(), request.place().strip(), request.capacity());
     return SessionResponse.from(session);
   }
