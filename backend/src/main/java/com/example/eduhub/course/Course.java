@@ -10,7 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Nationalized;
 
-/** 교육과정. 상태는 setter 없이 {@link #close()}로만 바꾼다. */
+/** 교육과정. 상태는 setter 없이 {@link #close()}로만 바꾼다. 정보는 {@link #update}로 바꾼다. */
 @Entity
 @Table(name = "course")
 public class Course {
@@ -48,6 +48,24 @@ public class Course {
   /** 운영 중 상태의 과정을 만든다 (D-22). */
   public static Course create(String title, String category, String description) {
     return new Course(title, category, description);
+  }
+
+  /**
+   * 과정 정보를 바꾼다 (FR-03).
+   *
+   * @throws IllegalStateException 종료된 과정일 때 (D-29)
+   */
+  public void update(String title, String category, String description) {
+    if (status == CourseStatus.CLOSED) {
+      throw new IllegalStateException("종료된 과정은 수정할 수 없습니다. id=" + id);
+    }
+    this.title = title;
+    this.category = category;
+    this.description = description;
+  }
+
+  public boolean isClosed() {
+    return status == CourseStatus.CLOSED;
   }
 
   /**

@@ -44,9 +44,7 @@ public class CourseSession {
   protected CourseSession() {}
 
   private CourseSession(Course course, LocalDate startDate, String place, int capacity) {
-    if (capacity <= 0) {
-      throw new IllegalArgumentException("정원은 1명 이상이어야 합니다. capacity=" + capacity);
-    }
+    validateCapacity(capacity);
     this.course = course;
     this.startDate = startDate;
     this.place = place;
@@ -58,6 +56,34 @@ public class CourseSession {
   public static CourseSession create(
       Course course, LocalDate startDate, String place, int capacity) {
     return new CourseSession(course, startDate, place, capacity);
+  }
+
+  /**
+   * 시작일, 장소, 정원을 바꾼다 (FR-03). 모집 중이나 신청 마감 상태에서 바꿀 수 있다.
+   *
+   * <p>정원 변경에 따른 대기자 승급(D-11)과 축소 검사(D-12)는 신청 도메인을 아는 상위 서비스가 처리한다 (D-21, D-28).
+   *
+   * @throws IllegalStateException 종료된 회차일 때 (D-29)
+   * @throws IllegalArgumentException 정원이 1명 미만일 때
+   */
+  public void update(LocalDate startDate, String place, int capacity) {
+    if (status == SessionStatus.ENDED) {
+      throw new IllegalStateException("종료된 회차는 수정할 수 없습니다. id=" + id);
+    }
+    validateCapacity(capacity);
+    this.startDate = startDate;
+    this.place = place;
+    this.capacity = capacity;
+  }
+
+  public boolean isEnded() {
+    return status == SessionStatus.ENDED;
+  }
+
+  private static void validateCapacity(int capacity) {
+    if (capacity <= 0) {
+      throw new IllegalArgumentException("정원은 1명 이상이어야 합니다. capacity=" + capacity);
+    }
   }
 
   /**
