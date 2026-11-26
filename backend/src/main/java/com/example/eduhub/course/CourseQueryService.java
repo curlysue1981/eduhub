@@ -70,6 +70,18 @@ public class CourseQueryService {
     return CourseDetailResponse.of(course, sessions);
   }
 
+  /**
+   * 회차를 과정과 함께 한 번의 조회로 읽는다 (FR-08). 엔티티 대신 읽기용 값을 돌려준다.
+   *
+   * @throws SessionNotFoundException 회차가 없을 때
+   */
+  public SessionWithCourse getSessionWithCourse(Long sessionId) {
+    return courseSessionRepository
+        .findWithCourseById(sessionId)
+        .map(SessionWithCourse::of)
+        .orElseThrow(() -> new SessionNotFoundException(sessionId));
+  }
+
   private static void validateSort(Sort sort) {
     for (Sort.Order order : sort) {
       if (!SORTABLE_FIELDS.contains(order.getProperty())) {

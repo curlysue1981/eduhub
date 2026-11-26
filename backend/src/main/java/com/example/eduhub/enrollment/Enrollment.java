@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * 수강 신청 (FR-04). 회차는 연관 매핑 없이 ID만 가진다(D-21). 사원 ID는 사용자 테이블 전이라 FK가 없다(D-32).
  *
- * <p>상태 전이는 {@link #cancel()}(FR-06)과 {@link #promote()}(FR-06)로 한다. 수료 전이는 FR-08에서 추가한다.
+ * <p>상태 전이는 {@link #cancel()}(FR-06), {@link #promote()}(FR-06), {@link #complete()}(FR-08, D-13),
+ * {@link #revertCompletion()}(FR-08, D-14)으로 한다.
  */
 @Entity
 @Table(name = "enrollment")
@@ -76,6 +77,30 @@ public class Enrollment {
   public void promote() {
     if (status != EnrollmentStatus.WAITING) {
       throw new IllegalStateException("승급할 수 없는 상태입니다. id=" + id + ", status=" + status);
+    }
+    this.status = EnrollmentStatus.CONFIRMED;
+  }
+
+  /**
+   * 수료 처리한다 (FR-08, D-13). 확정 상태만 수료할 수 있다.
+   *
+   * @throws IllegalStateException 확정이 아닐 때
+   */
+  public void complete() {
+    if (status != EnrollmentStatus.CONFIRMED) {
+      throw new IllegalStateException("수료 처리할 수 없는 상태입니다. id=" + id + ", status=" + status);
+    }
+    this.status = EnrollmentStatus.COMPLETED;
+  }
+
+  /**
+   * 수료를 취소해 확정으로 되돌린다 (FR-08, D-14).
+   *
+   * @throws IllegalStateException 수료가 아닐 때
+   */
+  public void revertCompletion() {
+    if (status != EnrollmentStatus.COMPLETED) {
+      throw new IllegalStateException("수료 취소할 수 없는 상태입니다. id=" + id + ", status=" + status);
     }
     this.status = EnrollmentStatus.CONFIRMED;
   }

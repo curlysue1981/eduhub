@@ -37,6 +37,34 @@ export interface CodedProblemDetail {
      */
     'code'?: string | null;
 }
+export interface CompletionFailure {
+    'employeeId'?: number;
+    'reason'?: CompletionFailureReasonEnum;
+}
+
+export const CompletionFailureReasonEnum = {
+    AlreadyCompleted: 'ALREADY_COMPLETED',
+    NotCompleted: 'NOT_COMPLETED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    NotEnrolled: 'NOT_ENROLLED',
+} as const;
+
+export type CompletionFailureReasonEnum = typeof CompletionFailureReasonEnum[keyof typeof CompletionFailureReasonEnum];
+
+/**
+ * 수료·수료 취소 대상 사원 ID 목록
+ */
+export interface CompletionRequest {
+    /**
+     * 사원 ID 목록. 1~500개, 중복은 처음 것만 쓴다 (D-59)
+     */
+    'employeeIds': Array<number>;
+}
+export interface CompletionResult {
+    'processed'?: Array<number>;
+    'failed'?: Array<CompletionFailure>;
+}
 export interface CourseDetailResponse {
     'id'?: number;
     'title'?: string;
@@ -168,6 +196,67 @@ export interface ProblemDetail {
     'instance'?: string | null;
     'properties'?: { [key: string]: any | null; } | null;
 }
+export interface RosterEntry {
+    'enrollmentId'?: number;
+    'employeeId'?: number;
+    /**
+     * 사번. 사원 계정이 없으면 null
+     */
+    'employeeNo'?: string | null;
+    /**
+     * 이름. 사원 계정이 없으면 null
+     */
+    'name'?: string | null;
+    'status'?: RosterEntryStatusEnum;
+    'appliedAt'?: string;
+    /**
+     * 대기 순번(1부터, D-34). 대기가 아니면 null
+     */
+    'waitingNumber'?: number | null;
+}
+
+export const RosterEntryStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+
+export type RosterEntryStatusEnum = typeof RosterEntryStatusEnum[keyof typeof RosterEntryStatusEnum];
+
+/**
+ * 회차 명단: 확정·수료자와 대기자
+ */
+export interface RosterResponse {
+    'sessionId'?: number;
+    'courseId'?: number;
+    'courseTitle'?: string;
+    'startDate'?: string;
+    'place'?: string;
+    'capacity'?: number;
+    'sessionStatus'?: RosterResponseSessionStatusEnum;
+    /**
+     * 수료 처리 가능 여부. 회차가 종료됐고 시작일이 오늘이거나 지났을 때 true (D-13, D-57)
+     */
+    'completionAvailable'?: boolean;
+    /**
+     * 확정·수료 신청, 신청순
+     */
+    'enrolled'?: Array<RosterEntry>;
+    /**
+     * 대기 신청, 대기 순번 순
+     */
+    'waiting'?: Array<RosterEntry>;
+}
+
+export const RosterResponseSessionStatusEnum = {
+    Recruiting: 'RECRUITING',
+    RegistrationClosed: 'REGISTRATION_CLOSED',
+    Ended: 'ENDED',
+} as const;
+
+export type RosterResponseSessionStatusEnum = typeof RosterResponseSessionStatusEnum[keyof typeof RosterResponseSessionStatusEnum];
+
 export interface SessionRequest {
     /**
      * 시작일. 오늘 이전 날짜는 안 된다 (D-29)
@@ -736,6 +825,49 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             };
         },
         /**
+         * 종료된 회차의 확정자를 수료(COMPLETED)로 바꾼다. 되는 사람만 처리하고 안 된 사람은 사유와 함께 돌려준다(부분 성공, D-56). 사유: ALREADY_COMPLETED, WAITING, CANCELLED, NOT_ENROLLED. 한 번에 최대 500명이다 (D-59).
+         * @summary 수료 처리
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        complete: async (sessionId: number, completionRequest: CompletionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('complete', 'sessionId', sessionId)
+            // verify required parameter 'completionRequest' is not null or undefined
+            assertParamExists('complete', 'completionRequest', completionRequest)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/completions`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(completionRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * 운영 중 상태로 등록한다 (D-22).
          * @summary 과정 등록
          * @param {CourseRequest} courseRequest 
@@ -865,6 +997,87 @@ export const CourseAdminApiAxiosParamCreator = function (configuration?: Configu
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 회차의 확정·수료자(enrolled, 신청순)와 대기자(waiting, 대기 순번 순)를 사번·이름과 함께 준다. 취소 신청은 넣지 않는다. completionAvailable이 true일 때만 수료 처리할 수 있다 (D-13, D-57).
+         * @summary 회차 명단
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRoster: async (sessionId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('getRoster', 'sessionId', sessionId)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/roster`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * 수료(COMPLETED)를 확정(CONFIRMED)으로 되돌린다 (D-14). 부분 성공이다 (D-56). 사유: NOT_COMPLETED(확정 상태), WAITING, CANCELLED, NOT_ENROLLED. 회차 조건은 수료 처리와 같다 (D-57).
+         * @summary 수료 취소
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        revertCompletion: async (sessionId: number, completionRequest: CompletionRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'sessionId' is not null or undefined
+            assertParamExists('revertCompletion', 'sessionId', sessionId)
+            // verify required parameter 'completionRequest' is not null or undefined
+            assertParamExists('revertCompletion', 'completionRequest', completionRequest)
+            const localVarPath = `/api/v1/admin/sessions/{sessionId}/completions/cancel`
+                .replace('{sessionId}', encodeURIComponent(String(sessionId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/problem+json,*/*';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(completionRequest, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -1007,6 +1220,20 @@ export const CourseAdminApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 종료된 회차의 확정자를 수료(COMPLETED)로 바꾼다. 되는 사람만 처리하고 안 된 사람은 사유와 함께 돌려준다(부분 성공, D-56). 사유: ALREADY_COMPLETED, WAITING, CANCELLED, NOT_ENROLLED. 한 번에 최대 500명이다 (D-59).
+         * @summary 수료 처리
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async complete(sessionId: number, completionRequest: CompletionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CompletionResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.complete(sessionId, completionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.complete']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * 운영 중 상태로 등록한다 (D-22).
          * @summary 과정 등록
          * @param {CourseRequest} courseRequest 
@@ -1047,6 +1274,33 @@ export const CourseAdminApiFp = function(configuration?: Configuration) {
             const localVarAxiosArgs = await localVarAxiosParamCreator.getAdminCourses(keyword, status, page, size, sort, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.getAdminCourses']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 회차의 확정·수료자(enrolled, 신청순)와 대기자(waiting, 대기 순번 순)를 사번·이름과 함께 준다. 취소 신청은 넣지 않는다. completionAvailable이 true일 때만 수료 처리할 수 있다 (D-13, D-57).
+         * @summary 회차 명단
+         * @param {number} sessionId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getRoster(sessionId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<RosterResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getRoster(sessionId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.getRoster']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * 수료(COMPLETED)를 확정(CONFIRMED)으로 되돌린다 (D-14). 부분 성공이다 (D-56). 사유: NOT_COMPLETED(확정 상태), WAITING, CANCELLED, NOT_ENROLLED. 회차 조건은 수료 처리와 같다 (D-57).
+         * @summary 수료 취소
+         * @param {number} sessionId 
+         * @param {CompletionRequest} completionRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async revertCompletion(sessionId: number, completionRequest: CompletionRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<CompletionResult>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.revertCompletion(sessionId, completionRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['CourseAdminApi.revertCompletion']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
@@ -1117,6 +1371,16 @@ export const CourseAdminApiFactory = function (configuration?: Configuration, ba
             return localVarFp.closeRegistration(requestParameters.sessionId, options).then((request) => request(axios, basePath));
         },
         /**
+         * 종료된 회차의 확정자를 수료(COMPLETED)로 바꾼다. 되는 사람만 처리하고 안 된 사람은 사유와 함께 돌려준다(부분 성공, D-56). 사유: ALREADY_COMPLETED, WAITING, CANCELLED, NOT_ENROLLED. 한 번에 최대 500명이다 (D-59).
+         * @summary 수료 처리
+         * @param {CourseAdminApiCompleteRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        complete(requestParameters: CourseAdminApiCompleteRequest, options?: RawAxiosRequestConfig): AxiosPromise<CompletionResult> {
+            return localVarFp.complete(requestParameters.sessionId, requestParameters.completionRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * 운영 중 상태로 등록한다 (D-22).
          * @summary 과정 등록
          * @param {CourseAdminApiCreateCourseRequest} requestParameters Request parameters.
@@ -1145,6 +1409,26 @@ export const CourseAdminApiFactory = function (configuration?: Configuration, ba
          */
         getAdminCourses(requestParameters: CourseAdminApiGetAdminCoursesRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<PageResponseCourseSummaryResponse> {
             return localVarFp.getAdminCourses(requestParameters.keyword, requestParameters.status, requestParameters.page, requestParameters.size, requestParameters.sort, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 회차의 확정·수료자(enrolled, 신청순)와 대기자(waiting, 대기 순번 순)를 사번·이름과 함께 준다. 취소 신청은 넣지 않는다. completionAvailable이 true일 때만 수료 처리할 수 있다 (D-13, D-57).
+         * @summary 회차 명단
+         * @param {CourseAdminApiGetRosterRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getRoster(requestParameters: CourseAdminApiGetRosterRequest, options?: RawAxiosRequestConfig): AxiosPromise<RosterResponse> {
+            return localVarFp.getRoster(requestParameters.sessionId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * 수료(COMPLETED)를 확정(CONFIRMED)으로 되돌린다 (D-14). 부분 성공이다 (D-56). 사유: NOT_COMPLETED(확정 상태), WAITING, CANCELLED, NOT_ENROLLED. 회차 조건은 수료 처리와 같다 (D-57).
+         * @summary 수료 취소
+         * @param {CourseAdminApiRevertCompletionRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        revertCompletion(requestParameters: CourseAdminApiRevertCompletionRequest, options?: RawAxiosRequestConfig): AxiosPromise<CompletionResult> {
+            return localVarFp.revertCompletion(requestParameters.sessionId, requestParameters.completionRequest, options).then((request) => request(axios, basePath));
         },
         /**
          * 종료된 과정은 수정할 수 없다 (D-29).
@@ -1193,6 +1477,15 @@ export interface CourseAdminApiCloseRegistrationRequest {
 }
 
 /**
+ * Request parameters for complete operation in CourseAdminApi.
+ */
+export interface CourseAdminApiCompleteRequest {
+    readonly sessionId: number
+
+    readonly completionRequest: CompletionRequest
+}
+
+/**
  * Request parameters for createCourse operation in CourseAdminApi.
  */
 export interface CourseAdminApiCreateCourseRequest {
@@ -1234,6 +1527,22 @@ export interface CourseAdminApiGetAdminCoursesRequest {
      * Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.
      */
     readonly sort?: Array<string>
+}
+
+/**
+ * Request parameters for getRoster operation in CourseAdminApi.
+ */
+export interface CourseAdminApiGetRosterRequest {
+    readonly sessionId: number
+}
+
+/**
+ * Request parameters for revertCompletion operation in CourseAdminApi.
+ */
+export interface CourseAdminApiRevertCompletionRequest {
+    readonly sessionId: number
+
+    readonly completionRequest: CompletionRequest
 }
 
 /**
@@ -1292,6 +1601,17 @@ export class CourseAdminApi extends BaseAPI {
     }
 
     /**
+     * 종료된 회차의 확정자를 수료(COMPLETED)로 바꾼다. 되는 사람만 처리하고 안 된 사람은 사유와 함께 돌려준다(부분 성공, D-56). 사유: ALREADY_COMPLETED, WAITING, CANCELLED, NOT_ENROLLED. 한 번에 최대 500명이다 (D-59).
+     * @summary 수료 처리
+     * @param {CourseAdminApiCompleteRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public complete(requestParameters: CourseAdminApiCompleteRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).complete(requestParameters.sessionId, requestParameters.completionRequest, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
      * 운영 중 상태로 등록한다 (D-22).
      * @summary 과정 등록
      * @param {CourseAdminApiCreateCourseRequest} requestParameters Request parameters.
@@ -1322,6 +1642,28 @@ export class CourseAdminApi extends BaseAPI {
      */
     public getAdminCourses(requestParameters: CourseAdminApiGetAdminCoursesRequest = {}, options?: RawAxiosRequestConfig) {
         return CourseAdminApiFp(this.configuration).getAdminCourses(requestParameters.keyword, requestParameters.status, requestParameters.page, requestParameters.size, requestParameters.sort, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 회차의 확정·수료자(enrolled, 신청순)와 대기자(waiting, 대기 순번 순)를 사번·이름과 함께 준다. 취소 신청은 넣지 않는다. completionAvailable이 true일 때만 수료 처리할 수 있다 (D-13, D-57).
+     * @summary 회차 명단
+     * @param {CourseAdminApiGetRosterRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getRoster(requestParameters: CourseAdminApiGetRosterRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).getRoster(requestParameters.sessionId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 수료(COMPLETED)를 확정(CONFIRMED)으로 되돌린다 (D-14). 부분 성공이다 (D-56). 사유: NOT_COMPLETED(확정 상태), WAITING, CANCELLED, NOT_ENROLLED. 회차 조건은 수료 처리와 같다 (D-57).
+     * @summary 수료 취소
+     * @param {CourseAdminApiRevertCompletionRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public revertCompletion(requestParameters: CourseAdminApiRevertCompletionRequest, options?: RawAxiosRequestConfig) {
+        return CourseAdminApiFp(this.configuration).revertCompletion(requestParameters.sessionId, requestParameters.completionRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

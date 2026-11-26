@@ -23,7 +23,23 @@ public final class EnrollmentErrorCode {
   /** 회차 시작일 당일이거나 지남 (D-02). */
   public static final String CANCEL_PERIOD_OVER = "CANCEL_PERIOD_OVER";
 
+  /** 종료되지 않은 회차의 수료·수료 취소 (D-13). */
+  public static final String SESSION_NOT_ENDED = "SESSION_NOT_ENDED";
+
+  /** 시작일 전 회차의 수료·수료 취소 (D-57). */
+  public static final String SESSION_NOT_STARTED = "SESSION_NOT_STARTED";
+
   private EnrollmentErrorCode() {}
+
+  public static ConflictException sessionNotEnded(Long sessionId) {
+    return new ConflictException(
+        SESSION_NOT_ENDED, "종료된 회차에서만 수료·수료 취소를 할 수 있습니다. id=" + sessionId);
+  }
+
+  public static ConflictException sessionNotStarted(Long sessionId) {
+    return new ConflictException(
+        SESSION_NOT_STARTED, "회차 시작일 전에는 수료·수료 취소를 할 수 없습니다. id=" + sessionId);
+  }
 
   public static ConflictException sessionNotRecruiting(Long sessionId) {
     return new ConflictException(SESSION_NOT_RECRUITING, "모집 중인 회차가 아닙니다. id=" + sessionId);

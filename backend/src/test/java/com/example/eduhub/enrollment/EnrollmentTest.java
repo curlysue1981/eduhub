@@ -53,4 +53,37 @@ class EnrollmentTest {
 
     assertThatThrownBy(e::promote).isInstanceOf(IllegalStateException.class);
   }
+
+  @Test
+  void complete_confirmed_becomesCompleted() {
+    Enrollment e = Enrollment.confirm(1L, 1001L, NOW);
+
+    e.complete();
+
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.COMPLETED);
+  }
+
+  @Test
+  void complete_waiting_throws() {
+    Enrollment e = Enrollment.waitlist(1L, 1001L, NOW);
+
+    assertThatThrownBy(e::complete).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void revertCompletion_completed_becomesConfirmed() {
+    Enrollment e = Enrollment.confirm(1L, 1001L, NOW);
+    e.complete();
+
+    e.revertCompletion();
+
+    assertThat(e.getStatus()).isEqualTo(EnrollmentStatus.CONFIRMED);
+  }
+
+  @Test
+  void revertCompletion_confirmed_throws() {
+    Enrollment e = Enrollment.confirm(1L, 1001L, NOW);
+
+    assertThatThrownBy(e::revertCompletion).isInstanceOf(IllegalStateException.class);
+  }
 }

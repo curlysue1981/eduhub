@@ -50,6 +50,13 @@ curl http://localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
 
 # 내 신청 내역 (FR-07). status는 선택: CONFIRMED, WAITING, CANCELLED, COMPLETED
 curl "http://localhost:8080/api/v1/me/enrollments?status=CONFIRMED" -H "Authorization: Bearer <accessToken>"
+
+# 회차 명단과 수료 처리 (FR-08, 관리자 A0001 토큰 필요)
+curl http://localhost:8080/api/v1/admin/sessions/{sessionId}/roster -H "Authorization: Bearer <adminToken>"
+curl -X POST http://localhost:8080/api/v1/admin/sessions/{sessionId}/completions \
+  -H "Authorization: Bearer <adminToken>" -H "Content-Type: application/json" \
+  -d '{"employeeIds":[1,2]}'
+# 수료 취소: 같은 본문으로 .../completions/cancel
 ```
 
 ```powershell
