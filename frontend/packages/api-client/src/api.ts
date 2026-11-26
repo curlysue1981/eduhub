@@ -118,6 +118,42 @@ export interface LoginResponse {
     'expiresIn'?: number;
     'user'?: UserResponse;
 }
+export interface MyEnrollmentResponse {
+    'enrollmentId'?: number;
+    'sessionId'?: number;
+    'courseId'?: number;
+    'courseTitle'?: string;
+    'startDate'?: string;
+    'place'?: string;
+    'sessionStatus'?: MyEnrollmentResponseSessionStatusEnum;
+    'status'?: MyEnrollmentResponseStatusEnum;
+    /**
+     * 대기 순번(1부터). 대기가 아니면 null (D-34)
+     */
+    'waitingNumber'?: number | null;
+    'appliedAt'?: string;
+    /**
+     * 지금 취소할 수 있는지. 상태가 확정·대기이고 회차 시작일이 오늘 이후이면 true. 회차 상태(마감·종료)는 보지 않는다 (D-55)
+     */
+    'cancellable'?: boolean;
+}
+
+export const MyEnrollmentResponseSessionStatusEnum = {
+    Recruiting: 'RECRUITING',
+    RegistrationClosed: 'REGISTRATION_CLOSED',
+    Ended: 'ENDED',
+} as const;
+
+export type MyEnrollmentResponseSessionStatusEnum = typeof MyEnrollmentResponseSessionStatusEnum[keyof typeof MyEnrollmentResponseSessionStatusEnum];
+export const MyEnrollmentResponseStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+
+export type MyEnrollmentResponseStatusEnum = typeof MyEnrollmentResponseStatusEnum[keyof typeof MyEnrollmentResponseStatusEnum];
+
 export interface PageResponseCourseSummaryResponse {
     'content'?: Array<CourseSummaryResponse>;
     'page'?: number;
@@ -1437,6 +1473,45 @@ export const EnrollmentApiAxiosParamCreator = function (configuration?: Configur
                 options: localVarRequestOptions,
             };
         },
+        /**
+         * 토큰의 사원 본인의 신청(확정·대기·취소·수료)을 최근 신청순으로 전부 준다. 페이지는 없다 (D-53, D-54). 대기이면 waitingNumber에 현재 순번을 주고(D-34), cancellable은 확정·대기이고 회차 시작일이 오늘 이후일 때 true다 (D-55).
+         * @summary 내 신청 내역
+         * @param {GetMyEnrollmentsStatusEnum} [status] 신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyEnrollments: async (status?: GetMyEnrollmentsStatusEnum, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/v1/me/enrollments`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (status !== undefined) {
+                localVarQueryParameter['status'] = status;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json,application/problem+json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
     }
 };
 
@@ -1485,6 +1560,19 @@ export const EnrollmentApiFp = function(configuration?: Configuration) {
             const localVarOperationServerBasePath = operationServerMap['EnrollmentApi.getEnrollment']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
+        /**
+         * 토큰의 사원 본인의 신청(확정·대기·취소·수료)을 최근 신청순으로 전부 준다. 페이지는 없다 (D-53, D-54). 대기이면 waitingNumber에 현재 순번을 주고(D-34), cancellable은 확정·대기이고 회차 시작일이 오늘 이후일 때 true다 (D-55).
+         * @summary 내 신청 내역
+         * @param {GetMyEnrollmentsStatusEnum} [status] 신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getMyEnrollments(status?: GetMyEnrollmentsStatusEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<MyEnrollmentResponse>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getMyEnrollments(status, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['EnrollmentApi.getMyEnrollments']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
     }
 };
 
@@ -1524,6 +1612,16 @@ export const EnrollmentApiFactory = function (configuration?: Configuration, bas
         getEnrollment(requestParameters: EnrollmentApiGetEnrollmentRequest, options?: RawAxiosRequestConfig): AxiosPromise<EnrollmentResponse> {
             return localVarFp.getEnrollment(requestParameters.enrollmentId, options).then((request) => request(axios, basePath));
         },
+        /**
+         * 토큰의 사원 본인의 신청(확정·대기·취소·수료)을 최근 신청순으로 전부 준다. 페이지는 없다 (D-53, D-54). 대기이면 waitingNumber에 현재 순번을 주고(D-34), cancellable은 확정·대기이고 회차 시작일이 오늘 이후일 때 true다 (D-55).
+         * @summary 내 신청 내역
+         * @param {EnrollmentApiGetMyEnrollmentsRequest} requestParameters Request parameters.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getMyEnrollments(requestParameters: EnrollmentApiGetMyEnrollmentsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<Array<MyEnrollmentResponse>> {
+            return localVarFp.getMyEnrollments(requestParameters.status, options).then((request) => request(axios, basePath));
+        },
     };
 };
 
@@ -1546,6 +1644,16 @@ export interface EnrollmentApiCancelEnrollmentRequest {
  */
 export interface EnrollmentApiGetEnrollmentRequest {
     readonly enrollmentId: number
+}
+
+/**
+ * Request parameters for getMyEnrollments operation in EnrollmentApi.
+ */
+export interface EnrollmentApiGetMyEnrollmentsRequest {
+    /**
+     * 신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체
+     */
+    readonly status?: GetMyEnrollmentsStatusEnum
 }
 
 /**
@@ -1584,8 +1692,26 @@ export class EnrollmentApi extends BaseAPI {
     public getEnrollment(requestParameters: EnrollmentApiGetEnrollmentRequest, options?: RawAxiosRequestConfig) {
         return EnrollmentApiFp(this.configuration).getEnrollment(requestParameters.enrollmentId, options).then((request) => request(this.axios, this.basePath));
     }
+
+    /**
+     * 토큰의 사원 본인의 신청(확정·대기·취소·수료)을 최근 신청순으로 전부 준다. 페이지는 없다 (D-53, D-54). 대기이면 waitingNumber에 현재 순번을 주고(D-34), cancellable은 확정·대기이고 회차 시작일이 오늘 이후일 때 true다 (D-55).
+     * @summary 내 신청 내역
+     * @param {EnrollmentApiGetMyEnrollmentsRequest} requestParameters Request parameters.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getMyEnrollments(requestParameters: EnrollmentApiGetMyEnrollmentsRequest = {}, options?: RawAxiosRequestConfig) {
+        return EnrollmentApiFp(this.configuration).getMyEnrollments(requestParameters.status, options).then((request) => request(this.axios, this.basePath));
+    }
 }
 
+export const GetMyEnrollmentsStatusEnum = {
+    Confirmed: 'CONFIRMED',
+    Waiting: 'WAITING',
+    Cancelled: 'CANCELLED',
+    Completed: 'COMPLETED',
+} as const;
+export type GetMyEnrollmentsStatusEnum = typeof GetMyEnrollmentsStatusEnum[keyof typeof GetMyEnrollmentsStatusEnum];
 
 
 /**

@@ -40,6 +40,27 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
       @Param("appliedAt") LocalDateTime appliedAt,
       @Param("id") Long id);
 
+  /**
+   * 사원의 신청 내역을 회차·과정 정보와 함께 SQL 한 번으로 읽는다 (FR-07, NFR-02). 정렬은 최근 신청순, 같으면 id 내림차순이다 (D-54).
+   *
+   * <p>대기 순번용 하위 쿼리는 countWaitingAhead와 같은 규칙(D-34)이다. 바꿀 때 둘 다 바꾼다.
+   *
+   * @param status null이면 전체
+   */
+  @Query(
+      "select new com.example.eduhub.enrollment.MyEnrollmentRow("
+          + "e.id, s.id, c.id, c.title, s.startDate, s.place, s.status, e.status, e.appliedAt,"
+          + " (case when e.status = com.example.eduhub.enrollment.EnrollmentStatus.WAITING then"
+          + " (select count(w) from Enrollment w where w.sessionId = e.sessionId"
+          + " and w.status = com.example.eduhub.enrollment.EnrollmentStatus.WAITING"
+          + " and (w.appliedAt < e.appliedAt or (w.appliedAt = e.appliedAt and w.id < e.id)))"
+          + " else null end))"
+          + " from Enrollment e join CourseSession s on s.id = e.sessionId join s.course c"
+          + " where e.employeeId = :employeeId and (:status is null or e.status = :status)"
+          + " order by e.appliedAt desc, e.id desc")
+  List<MyEnrollmentRow> findMyEnrollments(
+      @Param("employeeId") Long employeeId, @Param("status") EnrollmentStatus status);
+
   /** 락 전에 엔티티를 영속성 컨텍스트에 올리지 않으려고 회차 ID만 읽는다 (NFR-01). */
   @Query("select e.sessionId from Enrollment e where e.id = :id")
   Optional<Long> findSessionIdById(@Param("id") Long id);

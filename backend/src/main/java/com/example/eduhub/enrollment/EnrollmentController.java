@@ -4,10 +4,12 @@ import com.example.eduhub.common.error.CodedProblemDetail;
 import com.example.eduhub.common.security.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,9 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class EnrollmentController {
 
   private final EnrollmentService enrollmentService;
+  private final MyEnrollmentQueryService myEnrollmentQueryService;
 
-  public EnrollmentController(EnrollmentService enrollmentService) {
+  public EnrollmentController(
+      EnrollmentService enrollmentService, MyEnrollmentQueryService myEnrollmentQueryService) {
     this.enrollmentService = enrollmentService;
+    this.myEnrollmentQueryService = myEnrollmentQueryService;
   }
 
   @Operation(
@@ -148,5 +154,40 @@ public class EnrollmentController {
   public EnrollmentResponse cancelEnrollment(
       @PathVariable Long enrollmentId, @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
     return enrollmentService.cancel(enrollmentId, CurrentUser.from(jwt).employeeId());
+  }
+
+  @Operation(
+      summary = "내 신청 내역",
+      description =
+          "토큰의 사원 본인의 신청(확정·대기·취소·수료)을 최근 신청순으로 전부 준다. 페이지는 없다 (D-53, D-54). "
+              + "대기이면 waitingNumber에 현재 순번을 주고(D-34), cancellable은 확정·대기이고 회차 시작일이 오늘 이후일 때 true다 (D-55).")
+  @ApiResponse(
+      responseCode = "200",
+      description = "조회됨(없으면 빈 배열)",
+      content =
+          @Content(
+              mediaType = "application/json",
+              array = @ArraySchema(schema = @Schema(implementation = MyEnrollmentResponse.class))))
+  @ApiResponse(
+      responseCode = "400",
+      description = "status 값이 올바르지 않음",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "401",
+      description = "토큰이 없거나 유효하지 않음",
+      content =
+          @Content(
+              mediaType = "application/problem+json",
+              schema = @Schema(implementation = CodedProblemDetail.class)))
+  @GetMapping("/me/enrollments")
+  public List<MyEnrollmentResponse> getMyEnrollments(
+      @Parameter(description = "신청 상태 필터(CONFIRMED, WAITING, CANCELLED, COMPLETED). 생략하면 전체")
+          @RequestParam(required = false)
+          EnrollmentStatus status,
+      @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt) {
+    return myEnrollmentQueryService.find(CurrentUser.from(jwt).employeeId(), status);
   }
 }

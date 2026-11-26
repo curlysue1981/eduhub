@@ -13,9 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.course.SessionNotFoundException;
+import com.example.eduhub.course.SessionStatus;
 import com.example.eduhub.support.TestAuth;
 import com.example.eduhub.support.WebMvcSecurityTestConfig;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,10 +38,12 @@ class EnrollmentControllerTest {
   private static final MediaType PROBLEM_JSON = MediaType.APPLICATION_PROBLEM_JSON;
   private static final String URL = "/api/v1/sessions/{sessionId}/enrollments";
   private static final String GET_URL = "/api/v1/enrollments/{enrollmentId}";
+  private static final String MY_URL = "/api/v1/me/enrollments";
   private static final String CANCEL_URL = "/api/v1/enrollments/{enrollmentId}/cancel";
 
   @Autowired private MockMvc mockMvc;
   @MockitoBean private EnrollmentService enrollmentService;
+  @MockitoBean private MyEnrollmentQueryService myEnrollmentQueryService;
 
   @Test
   void applyEnrollment_returns201WithBody() throws Exception {
@@ -208,6 +213,87 @@ class EnrollmentControllerTest {
         .perform(post(URL, 5L).with(TestAuth.employee(77L)))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").doesNotExist());
+  }
+
+  @Test
+  void getMyEnrollments_noToken_401() throws Exception {
+    mockMvc
+        .perform(get(MY_URL))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    verifyNoInteractions(myEnrollmentQueryService);
+  }
+
+  @Test
+  void getMyEnrollments_passesTokenEmployeeIdAndStatus() throws Exception {
+    given(myEnrollmentQueryService.find(any(), any())).willReturn(List.of());
+
+    mockMvc
+        .perform(get(MY_URL).param("status", "WAITING").with(TestAuth.employee(77L)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isArray())
+        .andExpect(jsonPath("$").isEmpty());
+
+    ArgumentCaptor<Long> employeeId = ArgumentCaptor.forClass(Long.class);
+    ArgumentCaptor<EnrollmentStatus> statusCaptor = ArgumentCaptor.forClass(EnrollmentStatus.class);
+    verify(myEnrollmentQueryService).find(employeeId.capture(), statusCaptor.capture());
+    assertThat(employeeId.getValue()).isEqualTo(77L);
+    assertThat(statusCaptor.getValue()).isEqualTo(EnrollmentStatus.WAITING);
+  }
+
+  @Test
+  void getMyEnrollments_noStatus_passesNull() throws Exception {
+    given(myEnrollmentQueryService.find(any(), any())).willReturn(List.of());
+
+    mockMvc.perform(get(MY_URL).with(TestAuth.employee(77L))).andExpect(status().isOk());
+
+    verify(myEnrollmentQueryService).find(77L, null);
+  }
+
+  @Test
+  void getMyEnrollments_invalidStatus_400() throws Exception {
+    mockMvc
+        .perform(get(MY_URL).param("status", "WRONG").with(TestAuth.employee(77L)))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    verifyNoInteractions(myEnrollmentQueryService);
+  }
+
+  @Test
+  void getMyEnrollments_returnsJsonFields() throws Exception {
+    given(myEnrollmentQueryService.find(77L, null))
+        .willReturn(
+            List.of(
+                new MyEnrollmentResponse(
+                    31L,
+                    7L,
+                    3L,
+                    "React 입문",
+                    LocalDate.of(2026, 12, 17),
+                    "본사 5층",
+                    SessionStatus.RECRUITING,
+                    EnrollmentStatus.CONFIRMED,
+                    null,
+                    LocalDateTime.of(2026, 11, 12, 9, 0),
+                    true)));
+
+    mockMvc
+        .perform(get(MY_URL).with(TestAuth.employee(77L)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].enrollmentId").value(31))
+        .andExpect(jsonPath("$[0].sessionId").value(7))
+        .andExpect(jsonPath("$[0].courseId").value(3))
+        .andExpect(jsonPath("$[0].courseTitle").value("React 입문"))
+        .andExpect(jsonPath("$[0].startDate").value("2026-12-17"))
+        .andExpect(jsonPath("$[0].place").value("본사 5층"))
+        .andExpect(jsonPath("$[0].sessionStatus").value("RECRUITING"))
+        .andExpect(jsonPath("$[0].status").value("CONFIRMED"))
+        .andExpect(jsonPath("$[0].waitingNumber").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$[0].appliedAt").value("2026-11-12T09:00:00"))
+        .andExpect(jsonPath("$[0].cancellable").value(true))
+        .andExpect(jsonPath("$[0].employeeId").doesNotExist());
   }
 
   @Test

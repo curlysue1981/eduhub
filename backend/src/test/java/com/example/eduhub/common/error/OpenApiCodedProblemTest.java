@@ -64,6 +64,16 @@ class OpenApiCodedProblemTest {
   }
 
   @Test
+  void 내_신청_내역_API는_bearerAuth를_요구한다() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(jsonPath("$.paths['/api/v1/me/enrollments'].get").exists())
+        // 보안 요구는 전체 기본값(최상위 security)을 따르고, 공개 API처럼 빈 배열로 덮어쓰지 않는다 (NFR-03)
+        .andExpect(jsonPath("$.security[0].bearerAuth").exists())
+        .andExpect(jsonPath("$.paths['/api/v1/me/enrollments'].get.security").doesNotExist());
+  }
+
+  @Test
   void 회차_수정_API_409는_CodedProblemDetail이다() throws Exception {
     mockMvc
         .perform(get("/v3/api-docs"))

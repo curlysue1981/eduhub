@@ -47,6 +47,9 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
   -d '{"employeeNo":"E1001","password":"dev-password"}'
 
 curl http://localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
+
+# 내 신청 내역 (FR-07). status는 선택: CONFIRMED, WAITING, CANCELLED, COMPLETED
+curl "http://localhost:8080/api/v1/me/enrollments?status=CONFIRMED" -H "Authorization: Bearer <accessToken>"
 ```
 
 ```powershell
@@ -54,6 +57,8 @@ $r = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/auth/login
   -ContentType "application/json" `
   -Body '{"employeeNo":"E1001","password":"dev-password"}'
 Invoke-RestMethod -Uri http://localhost:8080/api/v1/me `
+  -Headers @{ Authorization = "Bearer $($r.accessToken)" }
+Invoke-RestMethod -Uri http://localhost:8080/api/v1/me/enrollments `
   -Headers @{ Authorization = "Bearer $($r.accessToken)" }
 ```
 
