@@ -7,7 +7,7 @@ EduHub: 사내 교육과정 조회/수강 신청 시스템. 정원이 차면 대
 
 **요구사항의 기준 문서는 [docs/requirements.md](docs/requirements.md)이다.** FR(기능), NFR(비기능), 결정 사항(D-01~)이 있다. 업무 규칙(취소 기한, 대기 상한, 승급 조건, 수료 대상 등)은 코드보다 이 문서의 D-xx가 우선한다. 규칙이 모호하면 추측하지 말고 묻고, 답을 받으면 결정 사항에 D-xx로 추가한다.
 
-현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2), 인증(NFR-03: 개발용 로그인·JWT, Flyway V3)이 있다. 프론트엔드(React + Module Federation)는 course-mfe(목록·상세·관리자 화면)만 있고, shell과 enrollment-mfe는 아직 없다.
+현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2), 인증(NFR-03: 개발용 로그인·JWT, Flyway V3), 내 신청 내역 API(FR-07, Flyway V4)가 있다. 프론트엔드(React + Module Federation)는 course-mfe(목록·상세·관리자 화면)만 있고, shell과 enrollment-mfe는 아직 없다.
 
 ## 명령 (backend/ 폴더에서 실행)
 JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradle 플러그인이 동작하지 않는다.
