@@ -15,16 +15,20 @@ import com.example.eduhub.course.SessionNotFoundException;
 import com.example.eduhub.course.SessionRequest;
 import com.example.eduhub.course.SessionResponse;
 import com.example.eduhub.course.SessionStatus;
+import com.example.eduhub.support.TestAuth;
+import com.example.eduhub.support.WebMvcSecurityTestConfig;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** 회차 수정 API(D-37)의 요청 바인딩·검증, 상태 코드, 오류 응답(ProblemDetail, code)을 확인한다. facade는 목으로 대신한다. */
+@Import(WebMvcSecurityTestConfig.class)
 @WebMvcTest(SessionAdminController.class)
 @ActiveProfiles("test")
 class SessionAdminControllerTest {
@@ -45,7 +49,10 @@ class SessionAdminControllerTest {
 
     mockMvc
         .perform(
-            put("/api/v1/admin/sessions/10").contentType(MediaType.APPLICATION_JSON).content(BODY))
+            put("/api/v1/admin/sessions/10")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(10))
         .andExpect(jsonPath("$.capacity").value(20));
@@ -61,7 +68,10 @@ class SessionAdminControllerTest {
 
     mockMvc
         .perform(
-            put("/api/v1/admin/sessions/9").contentType(MediaType.APPLICATION_JSON).content(BODY))
+            put("/api/v1/admin/sessions/9")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.detail").value(containsString("id=9")));
   }
@@ -71,6 +81,7 @@ class SessionAdminControllerTest {
     mockMvc
         .perform(
             put("/api/v1/admin/sessions/10")
+                .with(TestAuth.admin(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":0}"))
         .andExpect(status().isBadRequest())
@@ -86,7 +97,10 @@ class SessionAdminControllerTest {
 
     mockMvc
         .perform(
-            put("/api/v1/admin/sessions/10").contentType(MediaType.APPLICATION_JSON).content(BODY))
+            put("/api/v1/admin/sessions/10")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY))
         .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("CAPACITY_TOO_SMALL"))
@@ -102,7 +116,10 @@ class SessionAdminControllerTest {
 
     mockMvc
         .perform(
-            put("/api/v1/admin/sessions/10").contentType(MediaType.APPLICATION_JSON).content(BODY))
+            put("/api/v1/admin/sessions/10")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(BODY))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.capacity").value(20))
         .andExpect(jsonPath("$.remainingSeats").value(3));

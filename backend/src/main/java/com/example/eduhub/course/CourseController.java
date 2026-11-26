@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -34,6 +35,7 @@ public class CourseController {
       description =
           "운영 중인 과정을 페이지 단위로 조회한다. 제목은 부분 일치, 분류는 완전 일치. "
               + "page는 0부터, size 기본 20·최대 100, 기본 정렬 id,desc (정렬 허용 필드: id, title)")
+  @SecurityRequirements()
   @ApiResponse(responseCode = "200", description = "조회 성공")
   @ApiResponse(
       responseCode = "400",

@@ -16,17 +16,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.eduhub.common.api.PageResponse;
 import com.example.eduhub.common.error.ConflictException;
+import com.example.eduhub.support.TestAuth;
+import com.example.eduhub.support.WebMvcSecurityTestConfig;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** 관리자 API의 요청 바인딩·검증, 응답 상태 코드, 오류 응답(ProblemDetail)을 확인한다. 서비스는 목으로 대신한다. */
+@Import(WebMvcSecurityTestConfig.class)
 @WebMvcTest(CourseAdminController.class)
 @ActiveProfiles("test")
 class CourseAdminControllerTest {
@@ -45,7 +49,7 @@ class CourseAdminControllerTest {
                 List.of(new CourseSummaryResponse(1L, "자바", "개발", CourseStatus.CLOSED)), 0, 20, 1));
 
     mockMvc
-        .perform(get("/api/v1/admin/courses").param("status", "CLOSED"))
+        .perform(get("/api/v1/admin/courses").with(TestAuth.admin(1L)).param("status", "CLOSED"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].status").value("CLOSED"));
 
@@ -61,6 +65,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses")
+                .with(TestAuth.admin(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"자바 기초\",\"category\":\"개발\"}"))
         .andExpect(status().isCreated())
@@ -75,6 +80,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses")
+                .with(TestAuth.admin(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\" \",\"category\":\"개발\"}"))
         .andExpect(status().isBadRequest())
@@ -92,6 +98,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             put("/api/v1/admin/courses/1")
+                .with(TestAuth.admin(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"자바\",\"category\":\"개발\"}"))
         .andExpect(status().isConflict())
@@ -105,7 +112,7 @@ class CourseAdminControllerTest {
     given(courseAdminService.closeCourse(9L)).willThrow(new CourseNotFoundException(9L));
 
     mockMvc
-        .perform(post("/api/v1/admin/courses/9/close"))
+        .perform(post("/api/v1/admin/courses/9/close").with(TestAuth.admin(1L)))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
   }
@@ -120,6 +127,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(TestAuth.admin(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":20}"))
         .andExpect(status().isCreated())
@@ -135,6 +143,7 @@ class CourseAdminControllerTest {
     mockMvc
         .perform(
             post("/api/v1/admin/courses/1/sessions")
+                .with(TestAuth.admin(1L))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":0}"))
         .andExpect(status().isBadRequest())
@@ -154,11 +163,11 @@ class CourseAdminControllerTest {
             new SessionResponse(10L, LocalDate.of(2026, 12, 1), "본사", 20, 20, SessionStatus.ENDED));
 
     mockMvc
-        .perform(post("/api/v1/admin/sessions/10/close-registration"))
+        .perform(post("/api/v1/admin/sessions/10/close-registration").with(TestAuth.admin(1L)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("REGISTRATION_CLOSED"));
     mockMvc
-        .perform(post("/api/v1/admin/sessions/10/end"))
+        .perform(post("/api/v1/admin/sessions/10/end").with(TestAuth.admin(1L)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("ENDED"));
   }

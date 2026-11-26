@@ -14,4 +14,5 @@ logging:
   level:
     # 실행되는 SQL과 바인딩 값을 로그로 본다 (NFR-02: N+1 확인)
     org.hibernate.SQL: debug
+    # 주의: 바인딩 값이 그대로 찍힌다. dev 계정 생성 시 password_hash(BCrypt)도 로그에 남는다.
     org.hibernate.orm.jdbc.bind: trace

@@ -1,6 +1,7 @@
 package com.example.eduhub.course;
 
 import com.example.eduhub.common.api.PageResponse;
+import com.example.eduhub.common.error.CodedProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -54,6 +55,20 @@ import org.springframework.web.bind.annotation.RestController;
         @Content(
             mediaType = "application/problem+json",
             schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(
+    responseCode = "401",
+    description = "토큰 없음·위조·만료(code=UNAUTHORIZED)",
+    content =
+        @Content(
+            mediaType = "application/problem+json",
+            schema = @Schema(implementation = CodedProblemDetail.class)))
+@ApiResponse(
+    responseCode = "403",
+    description = "관리자 권한 필요(code=FORBIDDEN)",
+    content =
+        @Content(
+            mediaType = "application/problem+json",
+            schema = @Schema(implementation = CodedProblemDetail.class)))
 public class CourseAdminController {
 
   private final CourseAdminService courseAdminService;

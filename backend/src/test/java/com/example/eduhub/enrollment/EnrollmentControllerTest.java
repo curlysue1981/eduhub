@@ -13,19 +13,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.eduhub.common.error.ConflictException;
 import com.example.eduhub.course.SessionNotFoundException;
+import com.example.eduhub.support.TestAuth;
+import com.example.eduhub.support.WebMvcSecurityTestConfig;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** 수강 신청 API(FR-04)의 헤더 바인딩, 응답 JSON, 오류 응답(ProblemDetail)을 확인한다. 서비스는 목으로 대신한다. */
+/** 수강 신청 API(FR-04)의 토큰 사용자, 응답 JSON, 오류 응답(ProblemDetail)을 확인한다. 서비스는 목으로 대신한다. */
+@Import(WebMvcSecurityTestConfig.class)
 @WebMvcTest(EnrollmentController.class)
 @ActiveProfiles("test")
 class EnrollmentControllerTest {
@@ -51,7 +53,7 @@ class EnrollmentControllerTest {
                 null));
 
     mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", "77"))
+        .perform(post(URL, 5L).with(TestAuth.employee(77L)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").value(10))
         .andExpect(jsonPath("$.status").value("CONFIRMED"))
@@ -65,33 +67,50 @@ class EnrollmentControllerTest {
   }
 
   @Test
-  void applyEnrollment_withoutEmployeeHeader_returns400ProblemDetail() throws Exception {
+  void apply_noToken_401() throws Exception {
     mockMvc
         .perform(post(URL, 5L))
-        .andExpect(status().isBadRequest())
-        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
-        .andExpect(jsonPath("$.status").value(400));
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    verifyNoInteractions(enrollmentService);
   }
 
   @Test
-  void applyEnrollment_nonNumericEmployeeHeader_returns400() throws Exception {
+  void getEnrollment_noToken_401() throws Exception {
     mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", "abc"))
-        .andExpect(status().isBadRequest())
+        .perform(get(GET_URL, 10L))
+        .andExpect(status().isUnauthorized())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"0", "-1"})
-  void applyEnrollment_nonPositiveEmployeeHeader_returns400ProblemDetailWithoutServiceCall(
-      String value) throws Exception {
-    mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", value))
-        .andExpect(status().isBadRequest())
-        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
-        .andExpect(jsonPath("$.status").value(400));
 
     verifyNoInteractions(enrollmentService);
+  }
+
+  @Test
+  void cancel_noToken_401() throws Exception {
+    mockMvc
+        .perform(post(CANCEL_URL, 10L))
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    verifyNoInteractions(enrollmentService);
+  }
+
+  @Test
+  void apply_passesTokenSubjectAsEmployeeId() throws Exception {
+    given(enrollmentService.apply(5L, 77L))
+        .willReturn(
+            new EnrollmentResponse(
+                10L,
+                5L,
+                77L,
+                EnrollmentStatus.CONFIRMED,
+                LocalDateTime.of(2026, 11, 12, 9, 0),
+                null));
+
+    mockMvc.perform(post(URL, 5L).with(TestAuth.employee(77L))).andExpect(status().isCreated());
+
+    verify(enrollmentService).apply(5L, 77L);
   }
 
   @Test
@@ -99,7 +118,7 @@ class EnrollmentControllerTest {
     given(enrollmentService.apply(any(), any())).willThrow(new SessionNotFoundException(999L));
 
     mockMvc
-        .perform(post(URL, 999L).header("X-Employee-Id", "77"))
+        .perform(post(URL, 999L).with(TestAuth.employee(77L)))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404));
@@ -110,7 +129,7 @@ class EnrollmentControllerTest {
     given(enrollmentService.apply(any(), any())).willThrow(EnrollmentErrorCode.waitlistFull(5L));
 
     mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", "77"))
+        .perform(post(URL, 5L).with(TestAuth.employee(77L)))
         .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("WAITLIST_FULL"));
@@ -124,7 +143,7 @@ class EnrollmentControllerTest {
                 11L, 5L, 77L, EnrollmentStatus.WAITING, LocalDateTime.of(2026, 11, 12, 9, 0), 1));
 
     mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", "77"))
+        .perform(post(URL, 5L).with(TestAuth.employee(77L)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.status").value("WAITING"))
         .andExpect(jsonPath("$.waitingNumber").value(1));
@@ -143,7 +162,7 @@ class EnrollmentControllerTest {
                 null));
 
     mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", "77"))
+        .perform(post(URL, 5L).with(TestAuth.employee(77L)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.waitingNumber").value(org.hamcrest.Matchers.nullValue()));
   }
@@ -156,7 +175,7 @@ class EnrollmentControllerTest {
                 10L, 5L, 77L, EnrollmentStatus.WAITING, LocalDateTime.of(2026, 11, 12, 9, 0), 2));
 
     mockMvc
-        .perform(get(GET_URL, 10L).header("X-Employee-Id", "77"))
+        .perform(get(GET_URL, 10L).with(TestAuth.employee(77L)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(10))
         .andExpect(jsonPath("$.status").value("WAITING"))
@@ -170,21 +189,11 @@ class EnrollmentControllerTest {
   }
 
   @Test
-  void getEnrollment_withoutEmployeeHeader_returns400() throws Exception {
-    mockMvc
-        .perform(get(GET_URL, 10L))
-        .andExpect(status().isBadRequest())
-        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
-
-    verifyNoInteractions(enrollmentService);
-  }
-
-  @Test
   void getEnrollment_notFound_returns404ProblemDetail() throws Exception {
     given(enrollmentService.get(any(), any())).willThrow(new EnrollmentNotFoundException(10L));
 
     mockMvc
-        .perform(get(GET_URL, 10L).header("X-Employee-Id", "77"))
+        .perform(get(GET_URL, 10L).with(TestAuth.employee(77L)))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404))
@@ -196,7 +205,7 @@ class EnrollmentControllerTest {
     given(enrollmentService.apply(any(), any())).willThrow(new ConflictException("x"));
 
     mockMvc
-        .perform(post(URL, 5L).header("X-Employee-Id", "77"))
+        .perform(post(URL, 5L).with(TestAuth.employee(77L)))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").doesNotExist());
   }
@@ -214,7 +223,7 @@ class EnrollmentControllerTest {
                 null));
 
     mockMvc
-        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .perform(post(CANCEL_URL, 10L).with(TestAuth.employee(77L)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(10))
         .andExpect(jsonPath("$.status").value("CANCELLED"))
@@ -228,22 +237,11 @@ class EnrollmentControllerTest {
   }
 
   @Test
-  void cancelEnrollment_withoutEmployeeHeader_returns400() throws Exception {
-    mockMvc
-        .perform(post(CANCEL_URL, 10L))
-        .andExpect(status().isBadRequest())
-        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
-        .andExpect(jsonPath("$.status").value(400));
-
-    verifyNoInteractions(enrollmentService);
-  }
-
-  @Test
   void cancelEnrollment_notFound_returns404ProblemDetail() throws Exception {
     given(enrollmentService.cancel(any(), any())).willThrow(new EnrollmentNotFoundException(10L));
 
     mockMvc
-        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .perform(post(CANCEL_URL, 10L).with(TestAuth.employee(77L)))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(404));
@@ -255,7 +253,7 @@ class EnrollmentControllerTest {
         .willThrow(EnrollmentErrorCode.notCancellable(10L));
 
     mockMvc
-        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .perform(post(CANCEL_URL, 10L).with(TestAuth.employee(77L)))
         .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("NOT_CANCELLABLE"));
@@ -267,7 +265,7 @@ class EnrollmentControllerTest {
         .willThrow(EnrollmentErrorCode.cancelPeriodOver(10L));
 
     mockMvc
-        .perform(post(CANCEL_URL, 10L).header("X-Employee-Id", "77"))
+        .perform(post(CANCEL_URL, 10L).with(TestAuth.employee(77L)))
         .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("CANCEL_PERIOD_OVER"));

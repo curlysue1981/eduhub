@@ -15,6 +15,9 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
   boolean existsBySessionIdAndEmployeeIdAndStatusIn(
       Long sessionId, Long employeeId, Collection<EnrollmentStatus> statuses);
 
+  /** 주어진 사원들의 신청이 하나라도 있는지 본다(상태 무관). dev 데이터 초기화용이다 (D-50). */
+  boolean existsByEmployeeIdIn(Collection<Long> employeeIds);
+
   long countBySessionIdAndStatus(Long sessionId, EnrollmentStatus status);
 
   /** 회차별 해당 상태의 신청 수를 한 번에 센다(NFR-02). 신청이 없는 회차는 결과에 없다. */

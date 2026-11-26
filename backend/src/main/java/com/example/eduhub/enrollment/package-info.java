@@ -9,6 +9,8 @@
  *
  * <p>FR-06 취소·승급도 회차 행 락 안에서 한다. 승급 순서는 D-34(D-40)이다.
  *
+ * <p>신청자는 토큰의 사용자이며 컨트롤러가 {@code common.security.CurrentUser}로 받는다(NFR-03, D-32).
+ *
  * <p>의존 방향은 enrollment → course이다(D-21). 과정 쪽 변경이 신청에 영향을 주는 작업은 상위 서비스가 조율한다.
  */
 package com.example.eduhub.enrollment;

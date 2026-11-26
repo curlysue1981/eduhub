@@ -12,17 +12,20 @@ import com.example.eduhub.course.CourseNotFoundException;
 import com.example.eduhub.course.CourseStatus;
 import com.example.eduhub.course.SessionResponse;
 import com.example.eduhub.course.SessionStatus;
+import com.example.eduhub.support.WebMvcSecurityTestConfig;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** 과정 상세 API의 응답 JSON과 오류 응답(ProblemDetail)을 확인한다. facade는 목으로 대신한다. */
+@Import(WebMvcSecurityTestConfig.class)
 @WebMvcTest(CourseDetailController.class)
 @ActiveProfiles("test")
 class CourseDetailControllerTest {
