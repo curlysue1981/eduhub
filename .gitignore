@@ -45,3 +45,6 @@ ehthumbs.db
 
 # ===== Claude Code (개인 설정) =====
 .claude/settings.local.json
+
+# ===== 로그 (훅 감사 로그 등) =====
+logs/
