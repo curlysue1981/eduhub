@@ -7,7 +7,7 @@ EduHub: 사내 교육과정 조회/수강 신청 시스템. 정원이 차면 대
 
 **요구사항의 기준 문서는 [docs/requirements.md](docs/requirements.md)이다.** FR(기능), NFR(비기능), 결정 사항(D-01~)이 있다. 업무 규칙(취소 기한, 대기 상한, 승급 조건, 수료 대상 등)은 코드보다 이 문서의 D-xx가 우선한다. 규칙이 모호하면 추측하지 말고 묻고, 답을 받으면 결정 사항에 D-xx로 추가한다.
 
-현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2)가 있다. 프론트엔드(React + Module Federation)는 course-mfe(목록·상세·관리자 화면)만 있고, shell과 enrollment-mfe는 아직 없다.
+현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2), 인증(NFR-03: 개발용 로그인·JWT, Flyway V3)이 있다. 프론트엔드(React + Module Federation)는 course-mfe(목록·상세·관리자 화면)만 있고, shell과 enrollment-mfe는 아직 없다.
 
 ## 명령 (backend/ 폴더에서 실행)
 JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradle 플러그인이 동작하지 않는다.
@@ -27,7 +27,7 @@ JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradl
 ## 아키텍처 (backend)
 Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. 패키지 루트는 `com.example.eduhub`.
 
-- **도메인 패키지:** `course`(과정과 회차), `enrollment`(신청, 대기, 취소, 승급, 수료), `facade`(상위 서비스, D-33), `common`(도메인과 무관한 공통 코드).
+- **도메인 패키지:** `course`(과정과 회차), `enrollment`(신청, 대기, 취소, 승급, 수료), `facade`(상위 서비스, D-33), `auth`(계정·로그인·보안 설정, 도메인 패키지는 참조 금지), `common`(도메인과 무관한 공통 코드). `common.security`에 `CurrentUser`와 401·403 ProblemDetail이 있다.
   - 회차(Session)는 `course`에 둔다(D-19). 정원과 회차 행 락도 여기에 있다.
   - 도메인 간 의존 방향은 `enrollment → course`만 허용한다. `course`는 `enrollment`를 참조하지 않는다(D-21). 상위 서비스 `facade`는 `course`, `enrollment`를 참조할 수 있고, 도메인 패키지는 `facade`를 참조하지 않는다(D-33).
   - 과정 쪽 변경이 신청에 영향을 주는 작업은 상위 서비스가 한 트랜잭션에서 두 도메인을 차례로 호출해 처리한다. 대상은 과정 종료 시 회차 종료(D-10), 정원 증가 시 자동 승급(D-11), 정원 축소 검사(D-12)다. 도메인 이벤트는 쓰지 않는다.
@@ -41,7 +41,7 @@ Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. �
 - **API:** 경로는 `/api/...`다. 모든 API에 OpenAPI 문서를 둔다(Swagger UI `/swagger-ui.html`, 스펙 `/v3/api-docs`). 나중에 프론트 클라이언트를 이 스펙에서 생성할 예정이다(NFR-04).
 
 ## 기타 결정 (docs/requirements.md 참고)
-- **인증:** 자체 로그인, 개발·테스트용 가짜 사용자를 둔다(D-16, 아직 구현 안 됨).
+- **인증:** 사번 + 비밀번호 로그인, JWT(Bearer, HS256, 60분)로 인증한다. 키는 `EDUHUB_JWT_SECRET`(`.env`)이고, dev 프로필에 개발용 계정 3개를 넣는다(D-16, D-44~D-50).
 - **CI:** GitLab CI(D-17, 아직 없음).
 - **배포:** 로컬 실행(D-18).
 - **과정 제목 검색:** 부분 일치(D-20). SQL Server라서 `LIKE '%x%'`를 쓴다.

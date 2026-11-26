@@ -1,16 +1,5 @@
-.gitignore
-.npmignore
-.openapi-generator-ignore
 api.ts
 base.ts
 common.ts
 configuration.ts
-docs/CourseApi.md
-docs/CourseDetailResponse.md
-docs/CourseSummaryResponse.md
-docs/HealthApi.md
-docs/PageResponseCourseSummaryResponse.md
-docs/ProblemDetail.md
-docs/SessionResponse.md
-git_push.sh
 index.ts

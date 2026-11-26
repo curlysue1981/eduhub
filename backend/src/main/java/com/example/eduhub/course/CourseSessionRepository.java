@@ -14,6 +14,10 @@ public interface CourseSessionRepository extends JpaRepository<CourseSession, Lo
   /** 과정의 회차를 시작일 순으로 조회한다 (FR-02). */
   List<CourseSession> findByCourse_IdOrderByStartDateAscIdAsc(Long courseId);
 
+  /** 과정 제목과 회차 상태로 회차를 시작일 순으로 조회한다. dev 데이터 초기화용이다 (D-50). */
+  List<CourseSession> findByCourse_TitleAndStatusOrderByStartDateAscIdAsc(
+      String title, SessionStatus status);
+
   /** 회차 행에 쓰기 락을 걸고 조회한다. 정원·상태 변경은 이 락 안에서 한다 (NFR-01). */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select s from CourseSession s where s.id = :id")

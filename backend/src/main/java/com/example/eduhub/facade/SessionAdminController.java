@@ -39,6 +39,20 @@ import org.springframework.web.bind.annotation.RestController;
         @Content(
             mediaType = "application/problem+json",
             schema = @Schema(implementation = ProblemDetail.class)))
+@ApiResponse(
+    responseCode = "401",
+    description = "토큰 없음·위조·만료(code=UNAUTHORIZED)",
+    content =
+        @Content(
+            mediaType = "application/problem+json",
+            schema = @Schema(implementation = CodedProblemDetail.class)))
+@ApiResponse(
+    responseCode = "403",
+    description = "관리자 권한 필요(code=FORBIDDEN)",
+    content =
+        @Content(
+            mediaType = "application/problem+json",
+            schema = @Schema(implementation = CodedProblemDetail.class)))
 public class SessionAdminController {
 
   private final SessionAdminFacade sessionAdminFacade;

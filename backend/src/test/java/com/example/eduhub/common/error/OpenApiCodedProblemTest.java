@@ -41,6 +41,29 @@ class OpenApiCodedProblemTest {
   }
 
   @Test
+  void apiDocs_noToken_200() throws Exception {
+    mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+  }
+
+  @Test
+  void bearerAuth_보안_스키마가_등록되어_있다() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
+        .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+        .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"));
+  }
+
+  @Test
+  void 로그인_API는_보안_요구가_비어_있다() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.security").isArray())
+        .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.security").isEmpty());
+  }
+
+  @Test
   void 회차_수정_API_409는_CodedProblemDetail이다() throws Exception {
     mockMvc
         .perform(get("/v3/api-docs"))

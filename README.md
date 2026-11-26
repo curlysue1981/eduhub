@@ -11,6 +11,12 @@ Java 21, Spring Boot 3, Gradle(Kotlin DSL). 데이터베이스는 SQL Server.
 ### 준비
 1. JDK 21을 설치하고 `JAVA_HOME`을 JDK 21로 지정한다.
 2. 저장소 루트에서 `.env.example`을 `.env`로 복사하고 SQL Server 접속 정보를 채운다. `.env`는 커밋하지 않는다.
+3. `.env`에 `EDUHUB_JWT_SECRET`(32바이트 이상)을 넣는다. 없거나 짧으면 서버와 테스트가 뜨지 않는다. PowerShell에서 만드는 한 줄:
+   ```powershell
+   $b = New-Object byte[] 48; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+   ```
+   (`Get-Random`은 암호용 난수가 아니므로 쓰지 않는다.)
+4. OpenAPI 클라이언트 생성(`npm run generate:api`)도 JDK 21이 필요하다. 기본 Java가 JDK 8이면 그 창에서 `JAVA_HOME`과 `PATH`를 JDK 21로 바꾼 뒤 실행한다.
 
 ### 명령 (backend 폴더에서 실행)
 | 명령 | 하는 일 |
@@ -24,12 +30,42 @@ Java 21, Spring Boot 3, Gradle(Kotlin DSL). 데이터베이스는 SQL Server.
 - 헬스 체크: http://localhost:8080/api/health
 - API 문서(Swagger UI): http://localhost:8080/swagger-ui.html
 
+### 로그인 (개발용 계정)
+dev 프로필에서 사원 테이블이 비어 있으면 서버 시작 때 아래 계정이 만들어진다. dev 프로필 전용이다.
+
+| 사번 | 이름 | 역할 | 비밀번호 |
+|---|---|---|---|
+| E1001 | 김사원 | EMPLOYEE | dev-password |
+| E1002 | 이사원 | EMPLOYEE | dev-password |
+| A0001 | 박관리 | ADMIN | dev-password |
+
+로그인해서 받은 `accessToken`을 `Authorization: Bearer ...` 헤더에 넣어 부른다.
+
+```bash
+curl -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"employeeNo":"E1001","password":"dev-password"}'
+
+curl http://localhost:8080/api/v1/me -H "Authorization: Bearer <accessToken>"
+```
+
+```powershell
+$r = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/auth/login `
+  -ContentType "application/json" `
+  -Body '{"employeeNo":"E1001","password":"dev-password"}'
+Invoke-RestMethod -Uri http://localhost:8080/api/v1/me `
+  -Headers @{ Authorization = "Bearer $($r.accessToken)" }
+```
+
+dev 로그는 SQL 바인딩 값을 찍으므로 계정 생성 시 비밀번호 해시가 로그에 남는다.
+
 ### 패키지 구조 (`com.example.eduhub`)
 | 패키지 | 역할 |
 |---|---|
 | `course` | 과정과 회차. enrollment를 참조하지 않는다 |
 | `enrollment` | 신청, 대기, 취소, 승급, 수료. course를 참조한다 |
-| `common` | 도메인과 무관한 공통 코드 (헬스 체크, OpenAPI 설정) |
+| `auth` | 계정, 로그인, JWT, 보안 설정. 도메인 패키지는 auth를 참조하지 않는다 |
+| `common` | 도메인과 무관한 공통 코드 (헬스 체크, OpenAPI 설정, `common.security`의 현재 사용자·401·403 응답) |
 
 ### 설정 프로필
 | 파일 | 용도 |

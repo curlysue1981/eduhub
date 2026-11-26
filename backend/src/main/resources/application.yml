@@ -23,6 +23,13 @@ spring:
       # 오류 응답을 RFC 7807 ProblemDetail 형식으로 통일한다 (NFR-04)
       enabled: true
 
+eduhub:
+  jwt:
+    # 비밀키 값은 환경 변수·.env의 EDUHUB_JWT_SECRET에만 둔다 (D-46). 32바이트 이상.
+    secret: ${EDUHUB_JWT_SECRET}
+    # 토큰 만료(분) (D-44)
+    ttl-minutes: 60
+
 springdoc:
   api-docs:
     path: /v3/api-docs
