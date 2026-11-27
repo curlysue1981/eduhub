@@ -18,6 +18,10 @@ public interface CourseSessionRepository extends JpaRepository<CourseSession, Lo
   List<CourseSession> findByCourse_TitleAndStatusOrderByStartDateAscIdAsc(
       String title, SessionStatus status);
 
+  /** 회차와 과정을 SQL 한 번으로 읽는다 (FR-08). 락은 걸지 않는다. */
+  @Query("select s from CourseSession s join fetch s.course where s.id = :id")
+  Optional<CourseSession> findWithCourseById(@Param("id") Long id);
+
   /** 회차 행에 쓰기 락을 걸고 조회한다. 정원·상태 변경은 이 락 안에서 한다 (NFR-01). */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select s from CourseSession s where s.id = :id")

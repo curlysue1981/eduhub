@@ -7,7 +7,7 @@
  *
  * <p>정원 변경 상위 서비스(D-12, D-37): {@code SessionAdminFacade}가 정원 축소 검사 후 회차 수정을 호출한다.
  *
- * <p>facade는 dev 데이터 초기화({@code DevEnrollmentDataInitializer})를 위해 {@code auth}를 참조할 수 있다(NFR-03,
- * D-50).
+ * <p>facade는 명단의 사원 정보 조회({@code RosterFacade}, FR-08, D-58)와 dev 데이터 초기화({@code
+ * DevEnrollmentDataInitializer}, NFR-03, D-50)를 위해 {@code auth}를 참조할 수 있다.
  */
 package com.example.eduhub.facade;

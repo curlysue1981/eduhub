@@ -69,6 +69,22 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
   List<Enrollment> findBySessionIdAndStatusOrderByAppliedAtAscIdAsc(
       Long sessionId, EnrollmentStatus status, Pageable pageable);
 
+  /** 수료·수료 취소 대상 신청을 한 번에 읽는다 (FR-08, D-56). 회차 락 안에서만 호출한다 (NFR-01). */
+  List<Enrollment> findBySessionIdAndEmployeeIdIn(Long sessionId, Collection<Long> employeeIds);
+
+  /**
+   * 회차 명단 행을 SQL 한 번으로 읽는다 (FR-08). 확정·수료·대기만, 신청순 {@code (applied_at, id)} 오름차순이다 (D-34). 대기 순번은
+   * 대기 행의 목록 위치로 계산한다.
+   */
+  @Query(
+      "select new com.example.eduhub.enrollment.RosterRow(e.id, e.employeeId, e.status, e.appliedAt)"
+          + " from Enrollment e where e.sessionId = :sessionId and e.status in"
+          + " (com.example.eduhub.enrollment.EnrollmentStatus.CONFIRMED,"
+          + " com.example.eduhub.enrollment.EnrollmentStatus.COMPLETED,"
+          + " com.example.eduhub.enrollment.EnrollmentStatus.WAITING)"
+          + " order by e.appliedAt, e.id")
+  List<RosterRow> findRosterRows(@Param("sessionId") Long sessionId);
+
   /** 회차별 신청 수 집계 행. */
   interface SessionCount {
     Long getSessionId();

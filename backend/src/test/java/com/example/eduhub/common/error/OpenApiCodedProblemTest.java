@@ -30,6 +30,15 @@ class OpenApiCodedProblemTest {
   }
 
   @Test
+  void 수료_결과_실패_스키마는_CompletionFailure이고_일반_Failure_이름은_없다() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.schemas.CompletionFailure").exists())
+        .andExpect(jsonPath("$.components.schemas.Failure").doesNotExist());
+  }
+
+  @Test
   void 신청_API_409는_CodedProblemDetail이다() throws Exception {
     mockMvc
         .perform(get("/v3/api-docs"))
@@ -71,6 +80,28 @@ class OpenApiCodedProblemTest {
         // 보안 요구는 전체 기본값(최상위 security)을 따르고, 공개 API처럼 빈 배열로 덮어쓰지 않는다 (NFR-03)
         .andExpect(jsonPath("$.security[0].bearerAuth").exists())
         .andExpect(jsonPath("$.paths['/api/v1/me/enrollments'].get.security").doesNotExist());
+  }
+
+  @Test
+  void 명단_수료_API는_관리자_경로이고_bearerAuth를_요구한다() throws Exception {
+    String roster = "$.paths['/api/v1/admin/sessions/{sessionId}/roster']";
+    String complete = "$.paths['/api/v1/admin/sessions/{sessionId}/completions']";
+    String cancel = "$.paths['/api/v1/admin/sessions/{sessionId}/completions/cancel']";
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(jsonPath(roster + ".get").exists())
+        .andExpect(jsonPath(complete + ".post").exists())
+        .andExpect(jsonPath(cancel + ".post").exists())
+        // 보안 요구는 전체 기본값을 따르고 빈 배열로 덮어쓰지 않는다 (NFR-03)
+        .andExpect(jsonPath("$.security[0].bearerAuth").exists())
+        .andExpect(jsonPath(roster + ".get.security").doesNotExist())
+        .andExpect(jsonPath(complete + ".post.security").doesNotExist())
+        .andExpect(jsonPath(cancel + ".post.security").doesNotExist())
+        .andExpect(
+            jsonPath(
+                    complete
+                        + ".post.responses['409'].content['application/problem+json'].schema['$ref']")
+                .value(REF));
   }
 
   @Test

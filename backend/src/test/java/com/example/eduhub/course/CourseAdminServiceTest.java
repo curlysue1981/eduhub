@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.eduhub.common.api.PageResponse;
+import com.example.eduhub.common.config.ClockConfig;
 import com.example.eduhub.common.error.BadRequestException;
 import com.example.eduhub.common.error.ConflictException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +28,7 @@ import org.springframework.test.context.ActiveProfiles;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({CourseAdminService.class, CourseQueryService.class})
+@Import({CourseAdminService.class, CourseQueryService.class, ClockConfig.class})
 @ActiveProfiles("test")
 class CourseAdminServiceTest {
 
@@ -99,7 +101,7 @@ class CourseAdminServiceTest {
     CourseSession closed = saveSession(course);
     closed.closeRegistration();
     CourseSession ended = saveSession(course);
-    ended.end();
+    ended.end(LocalDateTime.now());
     flushAndClear();
 
     CourseDetailResponse result = courseAdminService.closeCourse(course.getId());
@@ -213,7 +215,7 @@ class CourseAdminServiceTest {
   @Test
   void updateSession_endedSession_throwsConflict() {
     CourseSession session = saveSession(saveCourse());
-    session.end();
+    session.end(LocalDateTime.now());
     flushAndClear();
 
     assertThatThrownBy(

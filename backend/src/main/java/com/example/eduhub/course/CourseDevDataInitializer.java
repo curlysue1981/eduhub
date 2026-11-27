@@ -1,6 +1,8 @@
 package com.example.eduhub.course;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -25,11 +27,15 @@ public class CourseDevDataInitializer implements ApplicationRunner {
 
   private final CourseRepository courseRepository;
   private final CourseSessionRepository courseSessionRepository;
+  private final Clock clock;
 
   public CourseDevDataInitializer(
-      CourseRepository courseRepository, CourseSessionRepository courseSessionRepository) {
+      CourseRepository courseRepository,
+      CourseSessionRepository courseSessionRepository,
+      Clock clock) {
     this.courseRepository = courseRepository;
     this.courseSessionRepository = courseSessionRepository;
+    this.clock = clock;
   }
 
   @Override
@@ -112,7 +118,7 @@ public class CourseDevDataInitializer implements ApplicationRunner {
     if (status == SessionStatus.REGISTRATION_CLOSED) {
       session.closeRegistration();
     } else if (status == SessionStatus.ENDED) {
-      session.end();
+      session.end(LocalDateTime.now(clock));
     }
     courseSessionRepository.save(session);
   }

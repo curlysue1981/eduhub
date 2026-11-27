@@ -153,6 +153,36 @@ class CourseAdminControllerTest {
   }
 
   @Test
+  void addSession_capacity501_returns400() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/admin/courses/1/sessions")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":501}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    verifyNoInteractions(courseAdminService);
+  }
+
+  @Test
+  void addSession_capacity500_returns201() throws Exception {
+    given(courseAdminService.addSession(eq(1L), any()))
+        .willReturn(
+            new SessionResponse(
+                10L, LocalDate.of(2026, 12, 1), "본사", 500, 500, SessionStatus.RECRUITING));
+
+    mockMvc
+        .perform(
+            post("/api/v1/admin/courses/1/sessions")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":500}"))
+        .andExpect(status().isCreated());
+  }
+
+  @Test
   void closeRegistrationAndEnd_returnSessionStatus() throws Exception {
     given(courseAdminService.closeRegistration(10L))
         .willReturn(

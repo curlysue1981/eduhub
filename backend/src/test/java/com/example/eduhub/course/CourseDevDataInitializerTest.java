@@ -2,6 +2,7 @@ package com.example.eduhub.course;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +29,8 @@ class CourseDevDataInitializerTest {
     long sessionsBefore = courseSessionRepository.count();
 
     int seeded =
-        new CourseDevDataInitializer(courseRepository, courseSessionRepository)
+        new CourseDevDataInitializer(
+                courseRepository, courseSessionRepository, Clock.systemDefaultZone())
             .seed(LocalDate.of(2026, 11, 5));
     courseRepository.flush();
 
