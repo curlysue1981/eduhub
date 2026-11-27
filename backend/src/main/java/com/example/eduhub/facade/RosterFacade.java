@@ -9,8 +9,6 @@ import com.example.eduhub.enrollment.EnrollmentStatus;
 import com.example.eduhub.enrollment.RosterQueryService;
 import com.example.eduhub.enrollment.RosterRow;
 import com.example.eduhub.facade.RosterResponse.RosterEntry;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -28,17 +26,14 @@ public class RosterFacade {
   private final CourseQueryService courseQueryService;
   private final RosterQueryService rosterQueryService;
   private final EmployeeQueryService employeeQueryService;
-  private final Clock clock;
 
   public RosterFacade(
       CourseQueryService courseQueryService,
       RosterQueryService rosterQueryService,
-      EmployeeQueryService employeeQueryService,
-      Clock clock) {
+      EmployeeQueryService employeeQueryService) {
     this.courseQueryService = courseQueryService;
     this.rosterQueryService = rosterQueryService;
     this.employeeQueryService = employeeQueryService;
-    this.clock = clock;
   }
 
   /**
@@ -70,8 +65,7 @@ public class RosterFacade {
       (isWaiting ? waiting : enrolled).add(entry);
     }
 
-    boolean completionAvailable =
-        session.isEnded() && !session.startDate().isAfter(LocalDate.now(clock));
+    boolean completionAvailable = session.completable();
     return new RosterResponse(
         session.sessionId(),
         session.courseId(),

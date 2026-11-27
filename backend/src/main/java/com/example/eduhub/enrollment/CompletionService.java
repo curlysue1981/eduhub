@@ -4,8 +4,6 @@ import com.example.eduhub.course.CourseSession;
 import com.example.eduhub.course.CourseSessionRepository;
 import com.example.eduhub.course.SessionNotFoundException;
 import com.example.eduhub.course.SessionStatus;
-import java.time.Clock;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -21,8 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 수료·수료 취소 서비스 (FR-08, D-13, D-14, D-56, D-57, NFR-01).
  *
- * <p>순서: 회차 행 락 → 종료·시작일 확인 → 중복 제거 → 대상 신청 한 번에 읽기 → 사원별 판정 → 전이(dirty checking). 되는 사람만 처리하고 안 된
- * 사람은 사유와 함께 돌려준다(부분 성공). 중간에 예외가 나면 전체 롤백된다.
+ * <p>순서: 회차 행 락 → 종료·수료 가능(종료일 ≥ 시작일, D-57·D-60) 확인 → 중복 제거 → 대상 신청 한 번에 읽기 → 사원별 판정 → 전이(dirty
+ * checking). 되는 사람만 처리하고 안 된 사람은 사유와 함께 돌려준다(부분 성공). 중간에 예외가 나면 전체 롤백된다.
  *
  * <p>가정: 확정·대기는 유일 인덱스로 사원당 1건이다. 수료는 ENDED 회차에서만 생기고 ENDED 회차에는 새 신청이 없으므로, 같은 상태의 다중 행은
  * CANCELLED만 생긴다. 이 가정이 깨져 수료 취소가 유일 인덱스와 충돌하면 DB 제약으로 전체 롤백된다.
@@ -39,15 +37,11 @@ public class CompletionService {
 
   private final EnrollmentRepository enrollmentRepository;
   private final CourseSessionRepository courseSessionRepository;
-  private final Clock clock;
 
   public CompletionService(
-      EnrollmentRepository enrollmentRepository,
-      CourseSessionRepository courseSessionRepository,
-      Clock clock) {
+      EnrollmentRepository enrollmentRepository, CourseSessionRepository courseSessionRepository) {
     this.enrollmentRepository = enrollmentRepository;
     this.courseSessionRepository = courseSessionRepository;
-    this.clock = clock;
   }
 
   /**
@@ -55,8 +49,8 @@ public class CompletionService {
    *
    * @throws IllegalArgumentException 사원 ID 목록이 null, 비어 있음, 500개 초과(D-59)
    * @throws SessionNotFoundException 회차가 없을 때
-   * @throws com.example.eduhub.common.error.ConflictException 종료되지 않음(SESSION_NOT_ENDED), 시작일
-   *     전(SESSION_NOT_STARTED)
+   * @throws com.example.eduhub.common.error.ConflictException 종료되지 않음(SESSION_NOT_ENDED), 시작일 전에
+   *     종료(폐강)됨(SESSION_NOT_STARTED)
    */
   @Transactional
   public CompletionResult complete(Long sessionId, List<Long> employeeIds, Long adminEmployeeId) {
@@ -76,8 +70,8 @@ public class CompletionService {
    *
    * @throws IllegalArgumentException 사원 ID 목록이 null, 비어 있음, 500개 초과(D-59)
    * @throws SessionNotFoundException 회차가 없을 때
-   * @throws com.example.eduhub.common.error.ConflictException 종료되지 않음(SESSION_NOT_ENDED), 시작일
-   *     전(SESSION_NOT_STARTED)
+   * @throws com.example.eduhub.common.error.ConflictException 종료되지 않음(SESSION_NOT_ENDED), 시작일 전에
+   *     종료(폐강)됨(SESSION_NOT_STARTED)
    */
   @Transactional
   public CompletionResult revertCompletion(
@@ -116,7 +110,7 @@ public class CompletionService {
     if (session.getStatus() != SessionStatus.ENDED) {
       throw EnrollmentErrorCode.sessionNotEnded(sessionId);
     }
-    if (session.getStartDate().isAfter(LocalDate.now(clock))) {
+    if (!session.isCompletable()) {
       throw EnrollmentErrorCode.sessionNotStarted(sessionId);
     }
 

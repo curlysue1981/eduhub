@@ -74,12 +74,13 @@ class RosterFacadeTest {
         Employee.create(no, name, "hash", EmployeeRole.EMPLOYEE, T0));
   }
 
-  private CourseSession newSession(LocalDate start, boolean ended) {
+  /** {@code endedAt}이 null이면 종료하지 않은 회차를 만든다. */
+  private CourseSession newSession(LocalDate start, LocalDateTime endedAt) {
     Course course = Course.create("r-" + UUID.randomUUID().toString().substring(0, 8), "개발", "d");
     em.persist(course);
     CourseSession session = CourseSession.create(course, start, "본사 3층", 10);
-    if (ended) {
-      session.end();
+    if (endedAt != null) {
+      session.end(endedAt);
     }
     em.persist(session);
     em.flush();
@@ -118,7 +119,7 @@ class RosterFacadeTest {
     Employee c = newEmployee("박사원");
     Employee d = newEmployee("최사원");
     Employee e = newEmployee("정사원");
-    CourseSession s = newSession(TODAY.minusDays(3), true);
+    CourseSession s = newSession(TODAY.minusDays(3), TODAY.atTime(8, 0));
     Enrollment later = confirm(s, b.getId(), T0.plusMinutes(5));
     Enrollment first = completed(s, a.getId(), T0);
     Enrollment w1 = waitlist(s, c.getId(), T0.plusMinutes(10));
@@ -152,7 +153,7 @@ class RosterFacadeTest {
 
   @Test
   void roster_employeeWithoutAccount_hasNullNoAndName() {
-    CourseSession s = newSession(TODAY.minusDays(3), true);
+    CourseSession s = newSession(TODAY.minusDays(3), TODAY.atTime(8, 0));
     Long ghost = 1_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
     confirm(s, ghost, T0);
     flushAndClear();
@@ -171,16 +172,19 @@ class RosterFacadeTest {
 
   @Test
   void roster_completionAvailable_followsEndedAndStartDate() {
-    CourseSession endedPast = newSession(TODAY.minusDays(1), true);
-    CourseSession endedToday = newSession(TODAY, true);
-    CourseSession endedFuture = newSession(TODAY.plusDays(1), true);
-    CourseSession recruitingPast = newSession(TODAY.minusDays(1), false);
+    CourseSession endedPast = newSession(TODAY.minusDays(1), TODAY.atTime(8, 0));
+    CourseSession endedToday = newSession(TODAY, TODAY.atTime(8, 0));
+    CourseSession endedFuture = newSession(TODAY.plusDays(1), TODAY.atTime(8, 0));
+    CourseSession recruitingPast = newSession(TODAY.minusDays(1), null);
+    // 시작일이 지났어도 시작일 전에 종료(폐강)한 회차
+    CourseSession cancelledPast = newSession(TODAY.minusDays(1), TODAY.minusDays(3).atTime(8, 0));
     flushAndClear();
 
     assertThat(facade.roster(endedPast.getId()).completionAvailable()).isTrue();
     assertThat(facade.roster(endedToday.getId()).completionAvailable()).isTrue();
     assertThat(facade.roster(endedFuture.getId()).completionAvailable()).isFalse();
     assertThat(facade.roster(recruitingPast.getId()).completionAvailable()).isFalse();
+    assertThat(facade.roster(cancelledPast.getId()).completionAvailable()).isFalse();
   }
 
   @Test
@@ -191,7 +195,7 @@ class RosterFacadeTest {
 
   @Test
   void roster_executesAtMostThreeSqlStatements_regardlessOfRows() {
-    CourseSession s = newSession(TODAY.minusDays(3), true);
+    CourseSession s = newSession(TODAY.minusDays(3), TODAY.atTime(8, 0));
     for (int i = 0; i < 4; i++) {
       confirm(s, newEmployee("사원" + i).getId(), T0.plusMinutes(i));
     }
@@ -215,7 +219,7 @@ class RosterFacadeTest {
 
   @Test
   void roster_waitingNumber_matchesMyEnrollmentList() {
-    CourseSession s = newSession(TODAY.plusDays(5), false);
+    CourseSession s = newSession(TODAY.plusDays(5), null);
     Employee x = newEmployee("가");
     Employee y = newEmployee("나");
     Employee z = newEmployee("다");

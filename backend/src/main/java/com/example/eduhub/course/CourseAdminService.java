@@ -2,7 +2,9 @@ package com.example.eduhub.course;
 
 import com.example.eduhub.common.error.BadRequestException;
 import com.example.eduhub.common.error.ConflictException;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
@@ -23,11 +25,15 @@ public class CourseAdminService {
 
   private final CourseRepository courseRepository;
   private final CourseSessionRepository courseSessionRepository;
+  private final Clock clock;
 
   public CourseAdminService(
-      CourseRepository courseRepository, CourseSessionRepository courseSessionRepository) {
+      CourseRepository courseRepository,
+      CourseSessionRepository courseSessionRepository,
+      Clock clock) {
     this.courseRepository = courseRepository;
     this.courseSessionRepository = courseSessionRepository;
+    this.clock = clock;
   }
 
   /** 과정을 운영 중 상태로 등록한다 (D-22). */
@@ -69,9 +75,10 @@ public class CourseAdminService {
       throw new ConflictException("이미 종료된 과정입니다. id=" + courseId);
     }
     course.close();
+    LocalDateTime endedAt = LocalDateTime.now(clock);
     courseSessionRepository
         .findByCourseIdAndStatusNotForUpdate(courseId, SessionStatus.ENDED)
-        .forEach(CourseSession::end);
+        .forEach(s -> s.end(endedAt));
     return detail(course);
   }
 
@@ -144,7 +151,7 @@ public class CourseAdminService {
     if (session.isEnded()) {
       throw new ConflictException("이미 종료된 회차입니다. id=" + sessionId);
     }
-    session.end();
+    session.end(LocalDateTime.now(clock));
     return SessionResponse.from(session);
   }
 

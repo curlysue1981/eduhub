@@ -116,7 +116,7 @@ class EnrollmentServiceTest {
   @Test
   void apply_endedSession_throwsNotRecruiting() {
     CourseSession session = newSession(TODAY.plusDays(7), 3);
-    session.end();
+    session.end(LocalDateTime.now());
     entityManager.flush();
 
     assertConflict(
@@ -450,7 +450,7 @@ class EnrollmentServiceTest {
     CourseSession session = newSession(TODAY.plusDays(7), 1);
     Enrollment a = confirmed(session.getId(), 1L);
     Enrollment w = waiting(session.getId(), 2L, BASE.plusMinutes(1));
-    session.end();
+    session.end(LocalDateTime.now());
     entityManager.flush();
 
     EnrollmentResponse response = enrollmentService.cancel(a.getId(), 1L);

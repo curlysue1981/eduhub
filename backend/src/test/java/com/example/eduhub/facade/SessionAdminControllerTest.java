@@ -91,6 +91,36 @@ class SessionAdminControllerTest {
   }
 
   @Test
+  void updateSession_capacity501_returns400() throws Exception {
+    mockMvc
+        .perform(
+            put("/api/v1/admin/sessions/10")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":501}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    verifyNoInteractions(sessionAdminFacade);
+  }
+
+  @Test
+  void updateSession_capacity500_returns200() throws Exception {
+    given(sessionAdminFacade.updateSession(eq(10L), any()))
+        .willReturn(
+            new SessionResponse(
+                10L, LocalDate.of(2026, 12, 1), "본사", 500, 500, SessionStatus.RECRUITING));
+
+    mockMvc
+        .perform(
+            put("/api/v1/admin/sessions/10")
+                .with(TestAuth.admin(1L))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startDate\":\"2026-12-01\",\"place\":\"본사\",\"capacity\":500}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void updateSession_capacityTooSmall_returns409WithCode() throws Exception {
     given(sessionAdminFacade.updateSession(eq(10L), any()))
         .willThrow(FacadeErrorCode.capacityTooSmall(10L, 3, 3, 4));

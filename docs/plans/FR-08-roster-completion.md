@@ -89,9 +89,26 @@
 
 ---
 
+## 작업 5. 회차 종료 시각과 정원 상한 (2026-11-27 추가, D-57·D-60·D-61)
+설계명세의 "추가 변경(2026-11-27)"을 구현한다.
+
+**변경 파일**
+- 신규 `db/migration/V5__session_ended_at_and_capacity_limit.sql`: `ended_at DATETIME2 NULL` 추가, 기존 ENDED 행 채우기, 상태·종료 시각 CHECK, 정원 CHECK 1~500으로 교체(제약 이름 `ck_course_session_ended_at`, `ck_course_session_capacity` 유지)
+- `course/CourseSession.java`: `endedAt` 필드, `end(LocalDateTime endedAt)`(null이면 `IllegalArgumentException`), `isCompletable()`, `getEndedAt()`, `validateCapacity` 상한 500(상수 `MAX_CAPACITY = 500` 공개)
+- `course/CourseAdminService.java`: `Clock` 주입(없으면), `session.end(LocalDateTime.now(clock))`
+- `course/CourseDevDataInitializer.java`: 같은 방식(`Clock` 사용)
+- `course/SessionRequest.java`: `@Max(CourseSession.MAX_CAPACITY)`, 스키마 설명 "정원. 1~500명"
+- `enrollment/CompletionService.java`: 날짜 비교를 `session.isCompletable()`로 바꾼다(종료 아님 → `SESSION_NOT_ENDED`를 먼저 판정). Javadoc 갱신. `Clock`이 더 필요 없으면 제거
+- `facade/RosterFacade.java`: `completionAvailable`을 회차의 같은 판정으로. 필요하면 `course/SessionWithCourse`에 `completable` 필드 추가(엔티티를 facade에 노출하지 않는 기존 방식 유지)
+- 기존 테스트의 `end()` 호출을 `end(시각)`으로 바꾼다(`CourseAdminServiceTest`, `CompletionServiceTest`, `EnrollmentServiceTest`, `DevEnrollmentDataInitializerTest`, `RosterFacadeTest`, `SessionAdminFacadeTest` 등)
+
+**테스트:** 설계명세 "추가 변경"의 테스트 목록. 기존 테스트 전부 통과.
+
+**완료 확인:** `./gradlew spotlessApply check`, 그다음 메인 세션이 API 클라이언트 재생성(설명 문구만 바뀌어야 함)과 `npm test`, `npx tsc -b apps/course-mfe`
+
 ## 작업 순서
 ```
-1 → 2 → 3 → 4
+1 → 2 → 3 → 4 → (2026-11-27 추가) 5
 ```
 - 1·2는 `EnrollmentRepository`를 함께 고치므로 순서대로. 3은 1·2의 서비스를 쓴다.
 - 작업 4 다음 critical-reviewer.

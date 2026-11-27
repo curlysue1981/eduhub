@@ -72,7 +72,7 @@ class DevEnrollmentDataInitializerTest {
   private CourseSession endedSession(String title, LocalDate startDate) {
     Course course = courseRepository.save(Course.create(title, "개발", null));
     CourseSession session = CourseSession.create(course, startDate, "본사", 20);
-    session.end();
+    session.end(LocalDateTime.now());
     return courseSessionRepository.saveAndFlush(session);
   }
 

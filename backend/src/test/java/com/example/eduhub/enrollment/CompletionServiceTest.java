@@ -57,12 +57,13 @@ class CompletionServiceTest {
     return 1_000_000_000L + ThreadLocalRandom.current().nextLong(1_000_000_000L);
   }
 
-  private CourseSession newSession(LocalDate start, boolean ended) {
+  /** {@code endedAt}이 null이면 종료하지 않은 회차를 만든다. */
+  private CourseSession newSession(LocalDate start, LocalDateTime endedAt) {
     Course course = Course.create("t-" + UUID.randomUUID().toString().substring(0, 8), "개발", "d");
     em.persist(course);
     CourseSession session = CourseSession.create(course, start, "A", 10);
-    if (ended) {
-      session.end();
+    if (endedAt != null) {
+      session.end(endedAt);
     }
     em.persist(session);
     em.flush();
@@ -70,7 +71,7 @@ class CompletionServiceTest {
   }
 
   private CourseSession endedSession() {
-    return newSession(TODAY.minusDays(1), true);
+    return newSession(TODAY.minusDays(1), TODAY.atTime(8, 0));
   }
 
   private Enrollment confirm(CourseSession s, Long emp, LocalDateTime at) {
@@ -151,7 +152,7 @@ class CompletionServiceTest {
 
   @Test
   void revertCompletion_endedBeforeStart_throwsSessionNotStarted() {
-    CourseSession s = newSession(TODAY.plusDays(1), true);
+    CourseSession s = newSession(TODAY.plusDays(1), TODAY.atTime(8, 0));
 
     assertThatThrownBy(() -> service.revertCompletion(s.getId(), List.of(newEmployee()), 1L))
         .isInstanceOfSatisfying(
@@ -161,7 +162,7 @@ class CompletionServiceTest {
 
   @Test
   void revertCompletion_endedAndStartsToday_processes() {
-    CourseSession s = newSession(TODAY, true);
+    CourseSession s = newSession(TODAY, TODAY.atTime(8, 0));
     Long a = newEmployee();
     Enrollment ea = confirm(s, a, T0);
     service.complete(s.getId(), List.of(a), 1L);
@@ -226,7 +227,7 @@ class CompletionServiceTest {
 
   @Test
   void complete_recruitingSession_throwsSessionNotEndedAndKeepsStatus() {
-    CourseSession s = newSession(TODAY.minusDays(1), false);
+    CourseSession s = newSession(TODAY.minusDays(1), null);
     Long a = newEmployee();
     Enrollment ea = confirm(s, a, T0);
 
@@ -239,7 +240,8 @@ class CompletionServiceTest {
 
   @Test
   void complete_endedBeforeStart_throwsSessionNotStarted() {
-    CourseSession s = newSession(TODAY.plusDays(1), true);
+    // 시작일 전에 종료(폐강)된 회차 (D-57, D-60)
+    CourseSession s = newSession(TODAY.plusDays(1), TODAY.atTime(8, 0));
     Long a = newEmployee();
     Enrollment ea = confirm(s, a, T0);
 
@@ -251,8 +253,8 @@ class CompletionServiceTest {
   }
 
   @Test
-  void complete_endedAndStartsToday_processes() {
-    CourseSession s = newSession(TODAY, true);
+  void complete_endedOnStartDate_processes() {
+    CourseSession s = newSession(TODAY, TODAY.atTime(8, 0));
     Long a = newEmployee();
     Enrollment ea = confirm(s, a, T0);
 
@@ -260,6 +262,20 @@ class CompletionServiceTest {
 
     assertThat(result.processed()).containsExactly(a);
     assertThat(statusOf(ea)).isEqualTo(EnrollmentStatus.COMPLETED);
+  }
+
+  @Test
+  void complete_cancelledSessionStartedLongAgo_stillThrowsSessionNotStarted() {
+    // 폐강 회차는 시작일이 지난 뒤에도 수료할 수 없다 (D-57, D-60). 시작일 어제, 종료는 그 이틀 전
+    CourseSession s = newSession(TODAY.minusDays(1), TODAY.minusDays(3).atTime(8, 0));
+    Long a = newEmployee();
+    Enrollment ea = confirm(s, a, T0);
+
+    assertThatThrownBy(() -> service.complete(s.getId(), List.of(a), 1L))
+        .isInstanceOfSatisfying(
+            ConflictException.class,
+            ex -> assertThat(ex.getCode()).isEqualTo(EnrollmentErrorCode.SESSION_NOT_STARTED));
+    assertThat(statusOf(ea)).isEqualTo(EnrollmentStatus.CONFIRMED);
   }
 
   @Test
@@ -282,7 +298,7 @@ class CompletionServiceTest {
 
   @Test
   void revertCompletion_notEndedSession_throwsSessionNotEnded() {
-    CourseSession s = newSession(TODAY.minusDays(1), false);
+    CourseSession s = newSession(TODAY.minusDays(1), null);
 
     assertThatThrownBy(() -> service.revertCompletion(s.getId(), List.of(newEmployee()), 1L))
         .isInstanceOfSatisfying(

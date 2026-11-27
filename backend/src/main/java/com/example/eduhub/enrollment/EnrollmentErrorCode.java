@@ -26,7 +26,7 @@ public final class EnrollmentErrorCode {
   /** 종료되지 않은 회차의 수료·수료 취소 (D-13). */
   public static final String SESSION_NOT_ENDED = "SESSION_NOT_ENDED";
 
-  /** 시작일 전 회차의 수료·수료 취소 (D-57). */
+  /** 시작일 전에 종료(폐강)된 회차의 수료·수료 취소 (D-57, D-60). */
   public static final String SESSION_NOT_STARTED = "SESSION_NOT_STARTED";
 
   private EnrollmentErrorCode() {}
@@ -38,7 +38,7 @@ public final class EnrollmentErrorCode {
 
   public static ConflictException sessionNotStarted(Long sessionId) {
     return new ConflictException(
-        SESSION_NOT_STARTED, "회차 시작일 전에는 수료·수료 취소를 할 수 없습니다. id=" + sessionId);
+        SESSION_NOT_STARTED, "시작일 전에 종료(폐강)된 회차는 수료·수료 취소를 할 수 없습니다. id=" + sessionId);
   }
 
   public static ConflictException sessionNotRecruiting(Long sessionId) {

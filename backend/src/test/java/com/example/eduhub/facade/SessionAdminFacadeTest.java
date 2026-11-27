@@ -155,7 +155,7 @@ class SessionAdminFacadeTest {
   void updateSession_endedSession_throwsEndedConflict() {
     CourseSession session = newSession(3);
     applyConfirmed(session.getId(), 3);
-    session.end();
+    session.end(LocalDateTime.now());
     entityManager.flush();
 
     assertThatThrownBy(() -> facade.updateSession(session.getId(), request(2)))

@@ -60,7 +60,7 @@ import org.springframework.web.bind.annotation.RestController;
     responseCode = "409",
     description =
         "처리할 수 없는 회차. 응답의 code: SESSION_NOT_ENDED(종료되지 않음, D-13), "
-            + "SESSION_NOT_STARTED(종료됐지만 시작일 전, D-57)",
+            + "SESSION_NOT_STARTED(시작일 전에 종료된 폐강 회차, D-57)",
     content =
         @Content(
             mediaType = "application/problem+json",

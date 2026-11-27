@@ -267,7 +267,7 @@ export interface SessionRequest {
      */
     'place': string;
     /**
-     * 정원. 1명 이상
+     * 정원. 1~500명
      */
     'capacity': number;
 }

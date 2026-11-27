@@ -10,7 +10,8 @@ public record SessionWithCourse(
     LocalDate startDate,
     String place,
     int capacity,
-    SessionStatus status) {
+    SessionStatus status,
+    boolean completable) {
 
   /** 종료된 회차인지 (D-13). */
   public boolean isEnded() {
@@ -25,6 +26,7 @@ public record SessionWithCourse(
         s.getStartDate(),
         s.getPlace(),
         s.getCapacity(),
-        s.getStatus());
+        s.getStatus(),
+        s.isCompletable());
   }
 }
