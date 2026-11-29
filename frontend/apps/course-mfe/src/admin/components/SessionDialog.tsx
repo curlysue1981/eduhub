@@ -1,7 +1,7 @@
 import type { SessionRequest } from '@eduhub/api-client';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from '@mui/material';
 import { type FormEvent, useState } from 'react';
-import { getErrorMessage } from '../errors';
+import { getErrorMessage } from '../../api/errors';
 import { today } from '../labels';
 
 export interface SessionDialogProps {

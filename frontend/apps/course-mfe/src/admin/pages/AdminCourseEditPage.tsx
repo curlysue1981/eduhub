@@ -21,7 +21,7 @@ import { Link as RouterLink, useParams } from 'react-router-dom';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CourseForm from '../components/CourseForm';
 import SessionDialog from '../components/SessionDialog';
-import { getErrorMessage } from '../errors';
+import { getErrorMessage } from '../../api/errors';
 import { useAdminCourse } from '../hooks/useAdminCourse';
 import { COURSE_STATUS_LABEL, SESSION_STATUS_LABEL } from '../labels';
 

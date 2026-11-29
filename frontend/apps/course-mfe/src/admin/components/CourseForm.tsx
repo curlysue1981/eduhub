@@ -2,7 +2,7 @@ import type { CourseRequest } from '@eduhub/api-client';
 import { Alert, Autocomplete, Button, Stack, TextField } from '@mui/material';
 import { type FormEvent, useState } from 'react';
 import { CATEGORIES } from '../../constants/categories';
-import { getErrorMessage } from '../errors';
+import { getErrorMessage } from '../../api/errors';
 
 export interface CourseFormProps {
   initial?: CourseRequest;

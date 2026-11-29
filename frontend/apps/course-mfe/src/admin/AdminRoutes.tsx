@@ -5,7 +5,7 @@ import AdminCourseNewPage from './pages/AdminCourseNewPage';
 
 /**
  * 관리자 화면 라우트 (FR-03). App에서 /admin/* 아래에 붙는다.
- * 인증(D-16)이 생기기 전까지 접근 제한이 없다 (D-27).
+ * App에서 RequireAuth admin으로 감싼다 (D-48).
  */
 export default function AdminRoutes() {
   return (
