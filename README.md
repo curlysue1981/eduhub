@@ -85,3 +85,23 @@ dev 로그는 SQL 바인딩 값을 찍으므로 계정 생성 시 비밀번호 �
 | `application.yml` | 모든 프로필 공통 설정. 기본 프로필은 dev |
 | `application-dev.yml` | 개발용 SQL Server 접속. 접속 정보는 환경 변수(`.env`)로 받는다 |
 | `application-test.yml` (src/test) | 테스트용 설정. dev와 같은 SQL Server에 Flyway 마이그레이션을 적용한다 |
+
+## 프론트엔드 (frontend/)
+
+React + MUI + Vite. 지금은 `apps/course-mfe` 하나가 모든 화면을 가진다(MFE 분할은 나중).
+
+### 실행
+1. 백엔드를 먼저 띄운다(`backend`에서 `./gradlew bootRun`).
+2. `frontend`에서 `npm install` 후 `npm run dev -w apps/course-mfe` → http://localhost:3001
+   - 개발 서버가 `/api` 요청을 8080으로 넘긴다(`vite preview`도 같다).
+3. 상단 "로그인"에서 위 개발용 계정으로 로그인한다. 관리 화면(`/admin/courses`)은 A0001만 쓸 수 있다.
+
+| 명령 (frontend 폴더) | 하는 일 |
+|---|---|
+| `npm test` | 화면 테스트(Vitest) |
+| `npm run build -w apps/course-mfe` | 타입 검사 + 빌드 |
+| `npm run generate:api` | 백엔드 OpenAPI에서 API 클라이언트 재생성(백엔드 실행 중, JDK 21 필요) |
+
+- 로그인 토큰은 브라우저 `localStorage`(`eduhub.accessToken`, `eduhub.user`)에 저장한다(D-63). 개발용 로그인·로컬 실행 전제다.
+- 화면의 권한 확인은 편의다. 실제 차단은 백엔드 401·403이다.
+
