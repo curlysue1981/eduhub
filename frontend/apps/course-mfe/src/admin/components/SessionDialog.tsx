@@ -37,7 +37,7 @@ function SessionDialogContent({ initial, onClose, onSubmit }: Omit<SessionDialog
   const dateChanged = startDate !== initial?.startDate;
   const dateError = startDate && dateChanged && startDate < minDate ? '오늘 이전 날짜는 고를 수 없습니다.' : null;
   const capacityNumber = Number(capacity);
-  const capacityError = capacity && (!Number.isInteger(capacityNumber) || capacityNumber < 1) ? '1 이상의 정수를 입력하세요.' : null;
+  const capacityError = capacity && (!Number.isInteger(capacityNumber) || capacityNumber < 1 || capacityNumber > 500) ? '1~500 사이의 정수를 입력하세요.' : null;
   const placeError = place.length > 200 ? '200자 이하로 입력하세요.' : null;
   const canSubmit =
     !submitting && !!startDate && place.trim() !== '' && !!capacity && !dateError && !capacityError && !placeError;
@@ -88,7 +88,7 @@ function SessionDialogContent({ initial, onClose, onSubmit }: Omit<SessionDialog
             onChange={(e) => setCapacity(e.target.value)}
             error={!!capacityError}
             helperText={capacityError}
-            slotProps={{ htmlInput: { min: 1 } }}
+            slotProps={{ htmlInput: { min: 1, max: 500 } }}
           />
         </Stack>
       </DialogContent>

@@ -17,6 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { Link as RouterLink, useParams } from 'react-router-dom';
+import { EnrollButton } from '../enrollment/EnrollButton';
 import { useCourse } from '../hooks/useCourse';
 
 const COURSE_STATUS_LABEL: Record<CourseDetailResponseStatusEnum, string> = {
@@ -51,7 +52,7 @@ function NotFound() {
 }
 
 function CourseDetail({ id }: { id: number }) {
-  const { data, loading, notFound, error } = useCourse(id);
+  const { data, loading, notFound, error, reload } = useCourse(id);
 
   if (loading) {
     return (
@@ -65,6 +66,9 @@ function CourseDetail({ id }: { id: number }) {
   if (!data) return null;
 
   const sessions = data.sessions ?? [];
+  // 종료된 과정에는 신청 열을 두지 않는다 (D-25)
+  const showEnroll = data.status !== 'CLOSED';
+  const columnCount = showEnroll ? 6 : 5;
 
   return (
     <>
@@ -100,6 +104,7 @@ function CourseDetail({ id }: { id: number }) {
                 <TableCell align="right">정원</TableCell>
                 <TableCell align="right">남은 자리</TableCell>
                 <TableCell>상태</TableCell>
+                {showEnroll && <TableCell>신청</TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -109,17 +114,24 @@ function CourseDetail({ id }: { id: number }) {
                     <TableCell>{s.startDate}</TableCell>
                     <TableCell>{s.place}</TableCell>
                     <TableCell align="right">{s.capacity}</TableCell>
-                    <TableCell align="right">{s.remainingSeats}</TableCell>
+                    <TableCell align="right">{s.status === 'ENDED' ? '종료' : s.remainingSeats}</TableCell>
                     <TableCell>
                       {s.status && (
                         <Chip size="small" label={SESSION_STATUS[s.status].label} color={SESSION_STATUS[s.status].color} />
                       )}
                     </TableCell>
+                    {showEnroll && (
+                      <TableCell>
+                        {s.id !== undefined && s.status && (
+                          <EnrollButton sessionId={s.id} sessionStatus={s.status} onEnrolled={reload} />
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} align="center">
+                  <TableCell colSpan={columnCount} align="center">
                     등록된 회차가 없습니다.
                   </TableCell>
                 </TableRow>

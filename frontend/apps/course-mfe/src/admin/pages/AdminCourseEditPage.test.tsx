@@ -61,6 +61,16 @@ describe('AdminCourseEditPage', () => {
     expect(within(rows[2]).queryByRole('button')).toBeNull();
   });
 
+  it('모든 회차(종료 포함)에 명단 링크가 있다', () => {
+    mockedUseAdminCourse.mockReturnValue(hookResult());
+
+    renderPage();
+
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByRole('link', { name: '명단' })).toHaveAttribute('href', '/admin/sessions/10/roster');
+    expect(within(rows[2]).getByRole('link', { name: '명단' })).toHaveAttribute('href', '/admin/sessions/11/roster');
+  });
+
   it('과정 정보를 저장한다', async () => {
     const result = hookResult();
     mockedUseAdminCourse.mockReturnValue(result);

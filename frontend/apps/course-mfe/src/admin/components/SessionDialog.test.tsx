@@ -56,7 +56,19 @@ describe('SessionDialog', () => {
 
     await user.type(screen.getByLabelText(/정원/), '0');
 
-    expect(screen.getByText('1 이상의 정수를 입력하세요.')).toBeInTheDocument();
+    expect(screen.getByText('1~500 사이의 정수를 입력하세요.')).toBeInTheDocument();
+  });
+
+  it('정원이 500을 넘으면 막고 500은 통과한다 (D-61)', async () => {
+    const user = userEvent.setup();
+    render(<SessionDialog open onClose={vi.fn()} onSubmit={vi.fn()} />);
+
+    await user.type(screen.getByLabelText(/정원/), '501');
+    expect(screen.getByText('1~500 사이의 정수를 입력하세요.')).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(/정원/));
+    await user.type(screen.getByLabelText(/정원/), '500');
+    expect(screen.queryByText('1~500 사이의 정수를 입력하세요.')).toBeNull();
   });
 
   it('저장이 실패하면 메시지를 보여 주고 닫지 않는다', async () => {
