@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { courseApi } from '../api/courseApi';
 import { useCourse } from './useCourse';
@@ -68,5 +68,56 @@ describe('useCourse', () => {
 
     rerender({ id: 2 });
     await waitFor(() => expect(getCourse).toHaveBeenCalledWith({ id: 2 }));
+  });
+
+  it('reload는 로딩 표시 없이 다시 조회하고 data를 갱신한다', async () => {
+    getCourse.mockResolvedValue({ data: detail } as GetCourseResponse);
+    const { result } = renderHook(() => useCourse(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const updated = { ...detail, title: '자바 심화' };
+    getCourse.mockResolvedValue({ data: updated } as GetCourseResponse);
+    const seen: boolean[] = [];
+    act(() => result.current.reload());
+    seen.push(result.current.loading);
+    await waitFor(() => expect(result.current.data).toEqual(updated));
+
+    expect(getCourse).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual([false]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('reload가 실패하면 기존 data를 유지한다', async () => {
+    getCourse.mockResolvedValueOnce({ data: detail } as GetCourseResponse);
+    const { result } = renderHook(() => useCourse(1));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    getCourse.mockRejectedValueOnce(new Error('Network Error'));
+    act(() => result.current.reload());
+    await waitFor(() => expect(getCourse).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+
+    expect(result.current.data).toEqual(detail);
+    expect(result.current.error).toBeNull();
+    expect(result.current.loading).toBe(false);
+  });
+
+  it('reload 직후 id가 바뀌면 다른 과정은 로딩부터 다시 시작한다', async () => {
+    getCourse.mockResolvedValue({ data: detail } as GetCourseResponse);
+    const { result, rerender } = renderHook(({ id }) => useCourse(id), { initialProps: { id: 1 } });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let resolve!: (v: GetCourseResponse) => void;
+    getCourse.mockReturnValue(new Promise<GetCourseResponse>((r) => (resolve = r)) as never);
+    act(() => {
+      result.current.reload();
+    });
+    rerender({ id: 2 });
+
+    await waitFor(() => expect(getCourse).toHaveBeenCalledWith({ id: 2 }));
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toBeNull();
+    await act(async () => resolve({ data: { ...detail, id: 2 } } as GetCourseResponse));
+    expect(result.current.data?.id).toBe(2);
   });
 });

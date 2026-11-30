@@ -173,25 +173,31 @@ export default function AdminCourseEditPage() {
                           <TableCell align="right">{session.capacity}</TableCell>
                           <TableCell>{session.status && SESSION_STATUS_LABEL[session.status]}</TableCell>
                           <TableCell align="right">
-                            {session.status !== 'ENDED' && (
-                              <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                                <Button size="small" onClick={() => setSessionEdit({ mode: 'edit', session })}>
-                                  수정
-                                </Button>
-                                {session.status === 'RECRUITING' && (
-                                  <Button size="small" onClick={() => setConfirm({ kind: 'closeRegistration', session })}>
-                                    마감
+                            <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                              {/* 명단은 종료된 회차에서도 본다 (수료 처리). 화면은 App에 있다 (D-65) */}
+                              <Button size="small" component={RouterLink} to={`/admin/sessions/${session.id}/roster`}>
+                                명단
+                              </Button>
+                              {session.status !== 'ENDED' && (
+                                <>
+                                  <Button size="small" onClick={() => setSessionEdit({ mode: 'edit', session })}>
+                                    수정
                                   </Button>
-                                )}
-                                <Button
-                                  size="small"
-                                  color="error"
-                                  onClick={() => setConfirm({ kind: 'endSession', session })}
-                                >
-                                  종료
-                                </Button>
-                              </Stack>
-                            )}
+                                  {session.status === 'RECRUITING' && (
+                                    <Button size="small" onClick={() => setConfirm({ kind: 'closeRegistration', session })}>
+                                      마감
+                                    </Button>
+                                  )}
+                                  <Button
+                                    size="small"
+                                    color="error"
+                                    onClick={() => setConfirm({ kind: 'endSession', session })}
+                                  >
+                                    종료
+                                  </Button>
+                                </>
+                              )}
+                            </Stack>
                           </TableCell>
                         </TableRow>
                       ))

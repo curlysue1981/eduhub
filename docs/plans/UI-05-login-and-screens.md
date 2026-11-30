@@ -90,8 +90,8 @@
 ## 작업 4. 과정 상세의 신청 버튼 (Step 15 앞부분)
 **변경 파일**
 - 신규 `src/enrollment/EnrollButton.tsx`: props `{ sessionId: number; sessionStatus: SessionStatus; onEnrolled?: () => void }`
-  - 비로그인 → "로그인 후 신청" 버튼(`/login`, from = 현재 경로)
-  - `RECRUITING`이 아니면 비활성("신청 마감" / "종료")
+  - `RECRUITING`이 아니면 로그인 여부와 관계없이 비활성("신청 마감" / "종료")
+  - 모집 중이고 비로그인 → "로그인 후 신청" 버튼(`/login`, from = 현재 경로). 설계명세 확인 표 1번 기준(2026-11-30 작업 4 검토 반영)
   - 클릭 → `enrollmentApi.applyEnrollment` → 응답 상태로 문구: 확정 "신청이 확정되었습니다.", 대기 "대기 N번으로 등록되었습니다."(`waitingNumber`). 오류는 `getErrorMessage`(409 `detail` 그대로). 화면이 정원을 계산하지 않는다
   - 성공 후 `onEnrolled()` 호출
 - `src/pages/CourseDetailPage.tsx`

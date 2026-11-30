@@ -23,6 +23,12 @@ describe('App 라우팅', () => {
     expect(screen.queryByText('관리 화면')).not.toBeInTheDocument();
   });
 
+  it('비로그인이 /my/enrollments에 가면 로그인 화면으로 간다', () => {
+    renderWithProviders(<App />, { route: '/my/enrollments' });
+    expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '내 신청 내역' })).not.toBeInTheDocument();
+  });
+
   it('사원이 /admin/courses에 가면 안내 문구를 본다', () => {
     const me = { employeeId: 2, employeeNo: 'E1002', name: '사원', role: 'EMPLOYEE' };
     tokenStore.set('t', me);
@@ -30,6 +36,21 @@ describe('App 라우팅', () => {
     renderWithProviders(<App />, { route: '/admin/courses' });
     expect(screen.getByText('관리자만 사용할 수 있는 화면입니다.')).toBeInTheDocument();
     expect(screen.queryByText('관리 화면')).not.toBeInTheDocument();
+  });
+
+  it('비로그인이 명단 화면에 가면 로그인 화면으로 간다', () => {
+    renderWithProviders(<App />, { route: '/admin/sessions/10/roster' });
+    expect(screen.getByRole('heading', { name: '로그인' })).toBeInTheDocument();
+    expect(screen.queryByText('관리 화면')).not.toBeInTheDocument();
+  });
+
+  it('사원이 명단 화면에 가면 안내 문구를 본다', () => {
+    const me = { employeeId: 2, employeeNo: 'E1002', name: '사원', role: 'EMPLOYEE' };
+    tokenStore.set('t', me);
+    vi.mocked(authApi.me).mockResolvedValue({ data: me } as never);
+    renderWithProviders(<App />, { route: '/admin/sessions/10/roster' });
+    expect(screen.getByText('관리자만 사용할 수 있는 화면입니다.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '회차 명단' })).not.toBeInTheDocument();
   });
 
   it('관리자는 관리 화면을 본다', () => {

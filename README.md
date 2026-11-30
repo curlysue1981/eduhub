@@ -96,9 +96,17 @@ React + MUI + Vite. 지금은 `apps/course-mfe` 하나가 모든 화면을 가�
    - 개발 서버가 `/api` 요청을 8080으로 넘긴다(`vite preview`도 같다).
 3. 상단 "로그인"에서 위 개발용 계정으로 로그인한다. 관리 화면(`/admin/courses`)은 A0001만 쓸 수 있다.
 
+| 화면 | 경로 | 권한 |
+|---|---|---|
+| 과정 목록·상세(회차별 신청 버튼) | `/`, `/courses/:id` | 누구나(신청은 로그인 필요) |
+| 내 신청 내역(상태 필터, 신청 취소) | `/my/enrollments` | 로그인 |
+| 과정 관리(등록·수정·회차, 회차 행 "명단") | `/admin/courses` | 관리자 |
+| 회차 명단(수료 처리·수료 취소) | `/admin/sessions/:id/roster` | 관리자 |
+
 | 명령 (frontend 폴더) | 하는 일 |
 |---|---|
 | `npm test` | 화면 테스트(Vitest) |
+| `npx vitest run --no-file-parallelism` (`apps/course-mfe`에서) | 느린 PC에서 테스트가 타임아웃으로 가끔 실패할 때 |
 | `npm run build -w apps/course-mfe` | 타입 검사 + 빌드 |
 | `npm run generate:api` | 백엔드 OpenAPI에서 API 클라이언트 재생성(백엔드 실행 중, JDK 21 필요) |
 
