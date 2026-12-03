@@ -88,12 +88,23 @@ dev 로그는 SQL 바인딩 값을 찍으므로 계정 생성 시 비밀번호 �
 
 ## 프론트엔드 (frontend/)
 
-React + MUI + Vite. 지금은 `apps/course-mfe` 하나가 모든 화면을 가진다(MFE 분할은 나중).
+React + MUI + Vite + Module Federation(`@module-federation/vite`). 세 앱으로 나뉜다(D-68).
+
+| 앱 | 포트 | 역할 |
+|---|---|---|
+| `apps/shell` | 3000 | host. 상단 바·로그인·라우팅·권한 확인. remote 화면을 불러와 조립하고 로그인 정보는 key·props로 넘긴다(D-70) |
+| `apps/course-mfe` | 3001 | remote. 과정 목록·상세(신청 칸은 슬롯)·관리자 과정 화면 |
+| `apps/enrollment-mfe` | 3002 | remote. 신청 버튼·내 신청 내역·회차 명단 |
+| `packages/api-client` | - | 생성된 API 클라이언트(`src/generated`) + 토큰·401 처리(`auth.ts`)·오류(`errors.ts`) |
 
 ### 실행
 1. 백엔드를 먼저 띄운다(`backend`에서 `./gradlew bootRun`).
-2. `frontend`에서 `npm install` 후 `npm run dev -w apps/course-mfe` → http://localhost:3001
-   - 개발 서버가 `/api` 요청을 8080으로 넘긴다(`vite preview`도 같다).
+2. `frontend`에서 `npm install` 후 세 개발 서버를 각각 띄운다(터미널 3개, remote 먼저).
+   - `npm run dev -w apps/course-mfe` (3001)
+   - `npm run dev -w apps/enrollment-mfe` (3002)
+   - `npm run dev -w apps/shell` (3000) → http://localhost:3000 으로 접속
+   - 개발 서버가 `/api` 요청을 8080으로 넘긴다(`vite preview`도 같다). 빌드본 확인은 세 앱을 `npm run build -w apps/<앱>` 후 `npm run preview -w apps/<앱>`.
+   - remote 하나가 꺼져 있으면 그 화면 자리에만 "화면을 불러오지 못했습니다"가 뜬다. remote를 다시 띄운 뒤 새로고침한다.
 3. 상단 "로그인"에서 위 개발용 계정으로 로그인한다. 관리 화면(`/admin/courses`)은 A0001만 쓸 수 있다.
 
 | 화면 | 경로 | 권한 |
@@ -106,8 +117,8 @@ React + MUI + Vite. 지금은 `apps/course-mfe` 하나가 모든 화면을 가�
 | 명령 (frontend 폴더) | 하는 일 |
 |---|---|
 | `npm test` | 화면 테스트(Vitest) |
-| `npx vitest run --no-file-parallelism` (`apps/course-mfe`에서) | 느린 PC에서 테스트가 타임아웃으로 가끔 실패할 때 |
-| `npm run build -w apps/course-mfe` | 타입 검사 + 빌드 |
+| `npx vitest run --no-file-parallelism` (각 앱 폴더에서) | 느린 PC에서 테스트가 타임아웃으로 가끔 실패할 때 |
+| `npm run build -w apps/<앱>` | 타입 검사 + 빌드 (`shell`, `course-mfe`, `enrollment-mfe`) |
 | `npm run generate:api` | 백엔드 OpenAPI에서 API 클라이언트 재생성(백엔드 실행 중, JDK 21 필요) |
 
 - 로그인 토큰은 브라우저 `localStorage`(`eduhub.accessToken`, `eduhub.user`)에 저장한다(D-63). 개발용 로그인·로컬 실행 전제다.

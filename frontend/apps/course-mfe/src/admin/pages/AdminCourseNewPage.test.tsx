@@ -2,12 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { courseAdminApi } from '../../api/courseApi';
+import { courseAdminApi } from '@eduhub/api-client';
 import AdminCourseNewPage from './AdminCourseNewPage';
 
-vi.mock('../../api/courseApi', () => ({
-  courseAdminApi: { createCourse: vi.fn() },
-}));
+vi.mock('@eduhub/api-client', async (orig) => ({ ...(await orig<typeof import('@eduhub/api-client')>()), courseAdminApi: { createCourse: vi.fn() } }));
 
 const createCourse = vi.mocked(courseAdminApi.createCourse);
 

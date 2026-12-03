@@ -1,6 +1,6 @@
 import type { CourseDetailResponse } from '@eduhub/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { courseApi } from '../api/courseApi';
+import { courseApi } from '@eduhub/api-client';
 
 export interface UseCourseResult {
   data: CourseDetailResponse | null;

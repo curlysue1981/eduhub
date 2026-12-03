@@ -7,7 +7,7 @@ EduHub: 사내 교육과정 조회/수강 신청 시스템. 정원이 차면 대
 
 **요구사항의 기준 문서는 [docs/requirements.md](docs/requirements.md)이다.** FR(기능), NFR(비기능), 결정 사항(D-01~)이 있다. 업무 규칙(취소 기한, 대기 상한, 승급 조건, 수료 대상 등)은 코드보다 이 문서의 D-xx가 우선한다. 규칙이 모호하면 추측하지 말고 묻고, 답을 받으면 결정 사항에 D-xx로 추가한다.
 
-현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2), 인증(NFR-03: 개발용 로그인·JWT, Flyway V3), 내 신청 내역 API(FR-07, Flyway V4), 회차 명단·수료 처리 API(FR-08)가 있다. 프론트엔드(React + Module Federation)는 course-mfe 하나뿐이다: 목록·상세(신청 버튼), 로그인·토큰 처리(`src/api/http.ts`·`src/auth/`), 내 신청 내역·회차 명단·수료(`src/enrollment/`, 6회차에 enrollment-mfe로 분리할 자리), 관리자 과정 화면. shell과 enrollment-mfe는 아직 없다. 화면 작업 기록은 [docs/plans/UI-05-login-and-screens.md](docs/plans/UI-05-login-and-screens.md).
+현재 단계: backend에 헬스 체크, 과정·회차 조회·관리 API(Flyway V1), 수강 신청 API(FR-04, Flyway V2), 인증(NFR-03: 개발용 로그인·JWT, Flyway V3), 내 신청 내역 API(FR-07, Flyway V4), 회차 명단·수료 처리 API(FR-08)가 있다. 프론트엔드(React + Module Federation)는 세 앱으로 나뉜다(D-68): `apps/shell`(3000, host: 상단 바·로그인·라우팅·권한), `apps/course-mfe`(3001, remote: 목록·상세·관리자 과정 화면), `apps/enrollment-mfe`(3002, remote: 신청 버튼·내 신청 내역·회차 명단). 공통 API·토큰 처리는 `packages/api-client`(생성 코드는 `src/generated`, 손코드 `auth.ts`·`errors.ts`·`index.ts`, D-69). 한 주소 배포(Step 4)는 아직 없다. 화면 작업 기록은 [docs/plans/UI-05-login-and-screens.md](docs/plans/UI-05-login-and-screens.md), [docs/plans/UI-06-mfe-split.md](docs/plans/UI-06-mfe-split.md).
 
 ## 명령 (backend/ 폴더에서 실행)
 JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradle 플러그인이 동작하지 않는다.
@@ -39,6 +39,17 @@ Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. �
   - `application-dev.yml`: 원격 SQL Server 접속. `EDUHUB_DB_*` 환경 변수나 `../.env`에서 값을 읽는다.
   - `src/test/resources/application-test.yml`: dev와 같은 SQL Server(`EDUHUB_DB_*`)에 Flyway 마이그레이션을 적용해 테스트한다(D-24). Docker·Testcontainers·H2는 쓰지 않는다.
 - **API:** 경로는 `/api/...`다. 모든 API에 OpenAPI 문서를 둔다(Swagger UI `/swagger-ui.html`, 스펙 `/v3/api-docs`). 나중에 프론트 클라이언트를 이 스펙에서 생성할 예정이다(NFR-04).
+
+## 아키텍처 (frontend)
+npm workspaces(`frontend/apps/*`, `frontend/packages/*`). 명령은 `frontend/`에서 `npm run <스크립트> -w apps/<앱>`, 테스트는 앱 폴더에서 `npx vitest run --no-file-parallelism`(watch 금지).
+
+- **경계 규칙:**
+  1. remote(course-mfe, enrollment-mfe)는 shell 파일을 import하지 않고, remote끼리도 import하지 않는다. 화면 간 연결은 shell이 조립한다(예: 상세의 `renderSessionAction` 슬롯에 shell이 `EnrollButton`을 넣는다).
+  2. remote는 `ThemeProvider`·`AuthProvider`·`BrowserRouter`를 만들지 않는다(단독 실행용 `main.tsx`만 예외).
+  3. remote는 로그인 상태를 직접 읽지 않는다(D-70). shell이 `loggedIn` 같은 props와 `key={user?.employeeId ?? 'anonymous'}`로 넘겨 계정이 바뀌면 화면을 새로 마운트한다.
+  4. API 호출은 `@eduhub/api-client`의 인스턴스로만 한다. 화면 코드에 `axios.create`·`fetch`·`localhost:8080`을 쓰지 않는다. `src/generated`는 손으로 고치지 않는다.
+- **federation:** 세 앱의 `shared`는 같은 내용이어야 한다(react·react-dom·react-router-dom·@mui/material·@emotion/react·@eduhub/api-client singleton). Vitest에서는 federation 플러그인을 빼고, shell 테스트는 remote 모듈을 `vi.mock('courseMfe/…')`로 대체한다. shell은 라우트마다 `RemoteBoundary`(오류 경계 + Suspense)로 remote 실패를 그 자리에만 보여 준다.
+- **경로:** 화면 경로는 UI-05와 같다(D-71). 새 remote 화면을 노출하면 그 앱 `vite.config.ts`의 `exposes`와 shell `src/remotes.d.ts`를 같이 고친다.
 
 ## 기타 결정 (docs/requirements.md 참고)
 - **인증:** 사번 + 비밀번호 로그인, JWT(Bearer, HS256, 60분)로 인증한다. 키는 `EDUHUB_JWT_SECRET`(`.env`)이고, dev 프로필에 개발용 계정 3개를 넣는다(D-16, D-44~D-50).

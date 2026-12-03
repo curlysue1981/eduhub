@@ -1,11 +1,9 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { courseApi } from '../api/courseApi';
+import { courseApi } from '@eduhub/api-client';
 import { useCourse } from './useCourse';
 
-vi.mock('../api/courseApi', () => ({
-  courseApi: { getCourse: vi.fn() },
-}));
+vi.mock('@eduhub/api-client', async (orig) => ({ ...(await orig<typeof import('@eduhub/api-client')>()), courseApi: { getCourse: vi.fn() } }));
 
 const getCourse = vi.mocked(courseApi.getCourse);
 type GetCourseResponse = Awaited<ReturnType<typeof courseApi.getCourse>>;

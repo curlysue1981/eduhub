@@ -2,17 +2,11 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { enrollmentApi } from '../api/clients';
-import { tokenStore } from '../api/http';
 import { renderWithProviders } from '../test/renderWithProviders';
 import { type UseCourseResult, useCourse } from '../hooks/useCourse';
-import CourseDetailPage from './CourseDetailPage';
+import CourseDetailPage, { type RenderSessionAction } from './CourseDetailPage';
 
 vi.mock('../hooks/useCourse', () => ({ useCourse: vi.fn() }));
-vi.mock('../api/clients', () => ({
-  enrollmentApi: { applyEnrollment: vi.fn() },
-  authApi: { me: vi.fn(() => new Promise(() => {})), login: vi.fn() },
-}));
 
 const mockedUseCourse = vi.mocked(useCourse);
 
@@ -39,11 +33,17 @@ const openCourse: UseCourseResult = {
   data: { ...loaded.data, status: 'OPEN' },
 };
 
-function renderAt(path: string) {
+const slot: RenderSessionAction = (s, ctx) => (
+  <button type="button" onClick={ctx.onChanged}>
+    {`슬롯 ${s.id}`}
+  </button>
+);
+
+function renderAt(path: string, renderSessionAction?: RenderSessionAction) {
   return renderWithProviders(
     <Routes>
       <Route path="/" element={<div>목록 화면</div>} />
-      <Route path="/courses/:id" element={<CourseDetailPage />} />
+      <Route path="/courses/:id" element={<CourseDetailPage renderSessionAction={renderSessionAction} />} />
     </Routes>,
     { route: path },
   );
@@ -52,7 +52,6 @@ function renderAt(path: string) {
 describe('CourseDetailPage', () => {
   beforeEach(() => {
     mockedUseCourse.mockReset();
-    localStorage.clear();
   });
 
   it('과정 정보와 회차의 일정·장소·정원·남은 자리를 보여 준다', () => {
@@ -78,39 +77,45 @@ describe('CourseDetailPage', () => {
     expect(within(rows[2]).getByText('신청 마감')).toBeInTheDocument();
   });
 
-  it('운영 중인 과정은 신청 열을 보여 준다', () => {
+  it('슬롯이 있으면 운영 중인 과정의 신청 열과 회차별 슬롯 내용을 보여 준다', () => {
+    mockedUseCourse.mockReturnValue(openCourse);
+
+    renderAt('/courses/1', slot);
+
+    const table = screen.getByRole('table', { name: '회차 목록' });
+    expect(within(table).getByRole('columnheader', { name: '신청' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: '슬롯 10' })).toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: '슬롯 11' })).toBeInTheDocument();
+  });
+
+  it('슬롯이 없으면 신청 열이 없다', () => {
     mockedUseCourse.mockReturnValue(openCourse);
 
     renderAt('/courses/1');
 
     const table = screen.getByRole('table', { name: '회차 목록' });
-    expect(within(table).getByRole('columnheader', { name: '신청' })).toBeInTheDocument();
-    // 비로그인: 모집 중 회차는 로그인 링크, 마감 회차는 비활성 버튼
-    expect(within(table).getByRole('link', { name: '로그인 후 신청' })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: '신청' })).not.toBeInTheDocument();
   });
 
-  it('신청에 성공하면 상세를 다시 불러온다', async () => {
-    tokenStore.set('t', { employeeId: 1, employeeNo: 'E1001', name: '김사원', role: 'EMPLOYEE' } as never);
-    vi.mocked(enrollmentApi.applyEnrollment).mockResolvedValue({ data: { status: 'CONFIRMED' } } as never);
+  it('슬롯의 onChanged를 부르면 상세를 다시 불러온다', async () => {
     const reload = vi.fn();
     mockedUseCourse.mockReturnValue({ ...openCourse, reload });
     const user = userEvent.setup();
-    renderAt('/courses/1');
+    renderAt('/courses/1', slot);
 
-    await user.click(screen.getByRole('button', { name: '신청' }));
+    await user.click(screen.getByRole('button', { name: '슬롯 10' }));
 
-    expect(await screen.findByText('신청이 확정되었습니다.')).toBeInTheDocument();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('종료된 과정은 신청 열이 없다 (D-25)', () => {
+  it('종료된 과정은 슬롯이 있어도 신청 열이 없다 (D-25)', () => {
     mockedUseCourse.mockReturnValue(loaded);
 
-    renderAt('/courses/1');
+    renderAt('/courses/1', slot);
 
     const table = screen.getByRole('table', { name: '회차 목록' });
     expect(within(table).queryByRole('columnheader', { name: '신청' })).not.toBeInTheDocument();
-    expect(within(table).queryByRole('link', { name: '로그인 후 신청' })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: /^슬롯/ })).not.toBeInTheDocument();
   });
 
   it('종료된 회차는 남은 자리에 숫자 대신 종료를 보여 준다 (D-62)', () => {
@@ -126,8 +131,8 @@ describe('CourseDetailPage', () => {
 
     const row = within(screen.getByRole('table', { name: '회차 목록' })).getAllByRole('row')[1];
     expect(within(row).queryByText('5')).not.toBeInTheDocument();
-    // 남은 자리 칸, 상태 칩, 비활성 신청 버튼이 모두 "종료"
-    expect(within(row).getAllByText('종료')).toHaveLength(3);
+    // 남은 자리 칸과 상태 칩이 "종료". 비활성 신청 버튼의 "종료"는 EnrollButton.test에서 확인한다
+    expect(within(row).getAllByText('종료')).toHaveLength(2);
   });
 
   it('회차가 없으면 안내 문구를 보여 준다', () => {
