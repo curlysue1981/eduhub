@@ -24,10 +24,32 @@ class JwtConfigTest {
   }
 
   @Test
-  void constructor_shortSecret_throwsIllegalState() {
-    assertThatThrownBy(() -> new JwtConfig("short"))
+  void constructor_notBase64_throwsIllegalState() {
+    assertThatThrownBy(() -> new JwtConfig("not base64 secret!"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("EDUHUB_JWT_SECRET이 올바른 Base64가 아닙니다.");
+  }
+
+  @Test
+  void constructor_decodedShorterThan32Bytes_throwsIllegalState() {
+    String secret31Bytes = Base64.getEncoder().encodeToString(new byte[31]);
+    assertThatThrownBy(() -> new JwtConfig(secret31Bytes))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("EDUHUB_JWT_SECRET은 32바이트 이상이어야 합니다.");
+  }
+
+  @Test
+  void constructor_decoded32Bytes_accepted() {
+    String secret32Bytes = Base64.getEncoder().encodeToString(new byte[32]);
+    assertThat(new JwtConfig(secret32Bytes).jwtDecoder()).isNotNull();
+  }
+
+  @Test
+  void constructor_longPlainTextSecret_rejected() {
+    // 예전 방식(문자열 그대로)의 긴 값은 Base64 문자가 아니면 거부된다
+    assertThatThrownBy(() -> new JwtConfig("this-is-a-plain-text-secret-longer-than-32-bytes!"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("EDUHUB_JWT_SECRET이 올바른 Base64가 아닙니다.");
   }
 
   @Test
