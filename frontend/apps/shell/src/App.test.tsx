@@ -19,11 +19,11 @@ vi.mock('courseMfe/CourseListPage', () => ({ default: () => <div>목록 화면</
 vi.mock('courseMfe/CourseDetailPage', async () => {
   const { useState } = await import('react');
   return {
-    default: ({
+    default: function FakeCourseDetailPage({
       renderSessionAction,
     }: {
       renderSessionAction?: (s: unknown, c: { onChanged: () => void }) => ReactNode;
-    }) => {
+    }) {
       const [reloaded, setReloaded] = useState(false);
       return (
         <div>
@@ -40,7 +40,7 @@ vi.mock('enrollmentMfe/EnrollButton', async () => {
   const { Link } = await import('react-router-dom');
   const { useState } = await import('react');
   return {
-    default: ({
+    default: function FakeEnrollButton({
       loggedIn,
       sessionId,
       sessionStatus,
@@ -50,7 +50,7 @@ vi.mock('enrollmentMfe/EnrollButton', async () => {
       sessionId: number;
       sessionStatus: string;
       onEnrolled?: () => void;
-    }) => {
+    }) {
       const [done, setDone] = useState(false);
       if (!loggedIn) return <Link to="/login">로그인 후 신청</Link>;
       return (
@@ -74,7 +74,7 @@ vi.mock('enrollmentMfe/EnrollButton', async () => {
 vi.mock('enrollmentMfe/MyEnrollmentsPage', async () => {
   const { useState } = await import('react');
   return {
-    default: () => {
+    default: function FakeMyEnrollmentsPage() {
       const [n] = useState(() => ++mounts.my);
       return <h1>{`내 신청 내역 #${n}`}</h1>;
     },
@@ -83,7 +83,7 @@ vi.mock('enrollmentMfe/MyEnrollmentsPage', async () => {
 vi.mock('enrollmentMfe/RosterPage', async () => {
   const { useState } = await import('react');
   return {
-    default: () => {
+    default: function FakeRosterPage() {
       const [n] = useState(() => ++mounts.roster);
       const [checked, setChecked] = useState(false);
       return (

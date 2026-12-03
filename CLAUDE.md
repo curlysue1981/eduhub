@@ -21,7 +21,7 @@ JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradl
 ```
 
 - 코드를 고친 뒤에는 `./gradlew spotlessApply`로 포맷을 맞춘다. `./gradlew test`만으로는 포맷 검사가 돌지 않는다.
-- **저장소 경로에 한글을 쓰지 않는다** (현재 `D:\90_edu\eduhub`). 한글 경로에서는 Windows + JDK 21에서 테스트가 `ClassNotFoundException`으로 실패한다. Gradle이 테스트 JVM 클래스패스 인자 파일을 UTF-8로 쓰는데 `java` 실행기는 MS949로 읽기 때문이다. 경로를 바꿀 수 없으면 `-Dorg.gradle.jvmargs=-Dfile.encoding=MS949`로 우회하되, 저장소의 `gradle.properties`에는 넣지 않는다(GitLab CI가 Linux라서).
+- **저장소 경로에 한글을 쓰지 않는다** (현재 `D:\90_edu\eduhub`). 한글 경로에서는 Windows + JDK 21에서 테스트가 `ClassNotFoundException`으로 실패한다. Gradle이 테스트 JVM 클래스패스 인자 파일을 UTF-8로 쓰는데 `java` 실행기는 MS949로 읽기 때문이다. 경로를 바꿀 수 없으면 `-Dorg.gradle.jvmargs=-Dfile.encoding=MS949`로 우회하되, 저장소의 `gradle.properties`에는 넣지 않는다(CI 러너가 Linux라서).
 - 줄바꿈은 LF로 통일한다(`.gitattributes`, Spotless `lineEndings = UNIX`). `.bat` 파일만 CRLF다.
 
 ## 아키텍처 (backend)
@@ -53,7 +53,7 @@ npm workspaces(`frontend/apps/*`, `frontend/packages/*`). 명령은 `frontend/`�
 
 ## 기타 결정 (docs/requirements.md 참고)
 - **인증:** 사번 + 비밀번호 로그인, JWT(Bearer, HS256, 60분)로 인증한다. 키는 `EDUHUB_JWT_SECRET`(`.env`)이고, dev 프로필에 개발용 계정 3개를 넣는다(D-16, D-44~D-50).
-- **CI:** GitLab CI(D-17, 아직 없음).
+- **CI:** GitHub Actions `.github/workflows/ci.yml`(D-17, D-73). CI만 SQL Server 서비스 컨테이너를 쓴다(D-24 예외). 서비스 계층 커버리지 70%는 `./gradlew jacocoTestCoverageVerification`으로 검사한다.
 - **배포:** 로컬 실행(D-18).
 - **과정 제목 검색:** 부분 일치(D-20). SQL Server라서 `LIKE '%x%'`를 쓴다.
 

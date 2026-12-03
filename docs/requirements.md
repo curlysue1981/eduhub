@@ -92,12 +92,12 @@
 | ID | 결정 | 관련 |
 |---|---|---|
 | D-16 | 인증은 자체 로그인으로 한다. 개발·테스트용 가짜 사용자(임직원, 관리자)를 둔다 | NFR-03 |
-| D-17 | CI는 GitLab CI를 사용한다 | NFR-05 |
+| D-17 | CI는 GitHub Actions를 사용한다(저장소와 PR이 GitHub에 있다). 처음에는 GitLab CI로 정했으나 바꿨다. 세부 구성은 D-73 | NFR-05 |
 | D-18 | 배포 대상은 로컬 실행이다. 빌드·배포·롤백 런북은 로컬 실행 절차로 작성한다 | NFR-06 |
 | D-19 | 회차(Session)는 과정(Course) 도메인에 둔다 | NFR-01, NFR-07 |
 | D-20 | 과정 제목 검색은 부분 일치로 한다 | FR-01, NFR-02 |
 | D-21 | 의존 방향은 enrollment → course로 하고, course는 enrollment를 참조하지 않는다. 과정 쪽 변경이 신청에 영향을 주는 작업(D-10 과정 종료, D-11 정원 증가 시 승급, D-12 정원 축소 검사)은 상위 서비스가 한 트랜잭션 안에서 course와 enrollment를 차례로 호출해 처리한다 | NFR-01, NFR-07 |
-| D-24 | 개발과 테스트 모두 `.env`의 SQL Server(`EDUHUB_DB_*`)를 쓴다. Docker와 Testcontainers는 쓰지 않는다. 테스트도 Flyway 마이그레이션을 적용한 실제 스키마에서 돈다 | NFR-01, NFR-06 |
+| D-24 | 개발과 테스트 모두 `.env`의 SQL Server(`EDUHUB_DB_*`)를 쓴다. Docker와 Testcontainers는 쓰지 않는다. 테스트도 Flyway 마이그레이션을 적용한 실제 스키마에서 돈다. 예외: CI(D-73)는 사내 DB에 접속할 수 없어 워크플로의 SQL Server 서비스 컨테이너에 `EDUHUB_DB_*`를 맞춰 넣는다. 테스트 코드·설정은 그대로고 Testcontainers는 쓰지 않는다 | NFR-01, NFR-06 |
 | D-27 | 관리자 API는 `/api/v1/admin/...` 경로로 분리한다. 인증(D-16)이 생기기 전까지는 권한 검사를 하지 않고, D-16 구현 때 이 경로 전체에 관리자 권한을 요구한다. 관리자 과정 목록은 종료된 과정도 보여 준다. → NFR-03에서 ADMIN 권한을 적용했다(D-48) | FR-03, NFR-03 |
 | D-33 | 회차의 남은 자리는 course와 enrollment를 함께 아는 상위 조회 서비스(`facade` 패키지)가 확정 신청 수를 세어 계산한다. 의존 방향은 facade → course, enrollment이고 course는 enrollment를 참조하지 않는다(D-21) | FR-02, FR-04, NFR-07 |
 | D-44 | 인증은 JWT(Bearer) 방식이고 서버는 세션을 저장하지 않는다. 서명은 HS256 공유 비밀키, 만료 60분. 검증은 Spring Security 리소스 서버를 쓰고 토큰을 직접 파싱하는 필터를 만들지 않는다 | NFR-03 |
@@ -129,3 +129,4 @@
 | D-70 | remote는 로그인 상태를 직접 읽지 않는다. shell이 remote 화면을 로그인 사원 ID를 key로 감싸고(사용자가 바뀌면 상태를 새로 시작, D-67), 필요한 값(로그인 여부)은 props로 넘긴다. 권한 확인은 shell의 보호 라우트와 백엔드가 한다 | UI-06, D-67 |
 | D-71 | MFE로 나눈 뒤에도 화면 경로는 그대로 둔다(`/`, `/courses/:id`, `/login`, `/my/enrollments`, `/admin/sessions/:sessionId/roster`, `/admin/*`) | UI-06, D-64 |
 | D-72 | 빌드한 화면 파일은 jar에 넣지 않고 실행할 때 정하는 폴더(`eduhub.web-root`, 기본 `../run/web`, 환경 변수 `EDUHUB_WEB_ROOT`, 빈 값이면 화면 서비스 끔)에서 백엔드가 서비스한다. `/api`로 시작하지 않는 경로는 인증 없이 열고 API 보호 규칙은 바꾸지 않는다 | UI-06, D-18 |
+| D-73 | CI(`.github/workflows/ci.yml`)는 PR과 main push에서 backend·frontend 잡을 병렬로 돌린다. backend: `./gradlew spotlessCheck test jacocoTestCoverageVerification`(서비스 계층 = `*Service`·`*Facade` 클래스. 클래스마다 라인 커버리지 70% 미만이면 실패). 잡 이름 `backend`·`frontend`가 main 필수 상태 체크 이름이다. frontend: `npm ci` → `npm run lint`(ESLint) → `npm test -- --ci` → `npm run build`. DB 비밀번호와 `EDUHUB_JWT_SECRET`은 실행마다 무작위로 만들어 Secrets를 쓰지 않는다. 배포·배포용 jar 빌드는 CI에 넣지 않는다 | NFR-05, D-17, D-24, D-46 |
