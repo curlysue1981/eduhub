@@ -32,7 +32,7 @@ const session = {
 const course = { id: 1, title: '자바 기초', category: '개발', status: 'OPEN' as const, sessions: [session] };
 
 // 훅은 응답의 data만 쓰므로 나머지 Axios 응답 필드는 채우지 않는다
-const ok = (data: unknown) => ({ data }) as any;
+const ok = (data: unknown) => ({ data }) as never;
 
 describe('useAdminCourse', () => {
   beforeEach(() => {

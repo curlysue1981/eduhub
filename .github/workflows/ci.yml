@@ -1,0 +1,99 @@
+# EduHub CI (NFR-05, D-17, D-73): PR과 main push마다 백엔드·프론트엔드를 검증한다.
+# 배포와 배포용 jar 빌드는 하지 않는다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 같은 브랜치(PR)에서 새 커밋이 오면 이전 실행을 취소한다
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 잡 이름(backend, frontend)이 main 필수 상태 체크 이름이다. 바꾸면 규칙도 같이 고친다
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Gradle 의존성·빌드 캐시와 wrapper 검증
+      - uses: gradle/actions/setup-gradle@v6
+
+      # 비밀값은 저장소 Secrets를 쓰지 않고 실행마다 새로 만든다 (D-46, D-73)
+      - name: 테스트용 비밀값 생성
+        run: |
+          db_password="Ci1!$(openssl rand -hex 16)"
+          jwt_secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$jwt_secret"
+          {
+            echo "EDUHUB_DB_PASSWORD=$db_password"
+            echo "EDUHUB_DB_USERNAME=sa"
+            echo "EDUHUB_DB_URL=jdbc:sqlserver://localhost:1433;databaseName=eduhub;encrypt=true;trustServerCertificate=true"
+            echo "EDUHUB_JWT_SECRET=$jwt_secret"
+          } >> "$GITHUB_ENV"
+
+      # 사내 DB에 접속할 수 없어 CI에서만 SQL Server 컨테이너를 쓴다 (D-24 예외).
+      # 비밀번호를 실행 중에 만들기 위해 services: 대신 docker run으로 띄운다.
+      - name: SQL Server 시작
+        run: |
+          docker run -d --name mssql \
+            -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$EDUHUB_DB_PASSWORD" \
+            -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 60); do
+            if docker exec mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$EDUHUB_DB_PASSWORD" -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server ready"; break
+            fi
+            if [ "$i" -eq 60 ]; then echo "SQL Server did not start"; docker logs mssql; exit 1; fi
+            sleep 2
+          done
+          docker exec mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$EDUHUB_DB_PASSWORD" -Q "CREATE DATABASE eduhub"
+
+      - name: 포맷 검사, 테스트, 서비스 계층 커버리지(70%)
+        run: ./gradlew spotlessCheck test jacocoTestCoverageVerification --no-daemon
+
+      - name: 테스트·커버리지 리포트 보관
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-reports
+          path: |
+            backend/build/reports/tests/test
+            backend/build/reports/jacoco/test
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # Active LTS
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --ci
+      - run: npm run build

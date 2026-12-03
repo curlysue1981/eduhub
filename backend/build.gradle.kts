@@ -1,5 +1,6 @@
 plugins {
     java
+    jacoco
     id("org.springframework.boot") version "3.5.16"
     id("io.spring.dependency-management") version "1.1.7"
     id("com.diffplug.spotless") version "7.2.1"
@@ -42,6 +43,46 @@ tasks.withType<JavaCompile> {
 tasks.withType<Test> {
     useJUnitPlatform()
     defaultCharacterEncoding = "UTF-8"
+}
+
+// 커버리지 (NFR-05, D-73): 서비스 계층(*Service, 상위 서비스 *Facade) 클래스 하나라도 라인 커버리지 70% 미만이면 실패한다
+// 실행: ./gradlew test jacocoTestCoverageVerification, 리포트: build/reports/jacoco/test/html
+jacoco {
+    toolVersion = "0.8.13"
+}
+
+val serviceLayerClasses =
+    sourceSets.main.get().output.classesDirs.asFileTree.matching {
+        include("**/*Service.class", "**/*Service$*.class", "**/*Facade.class", "**/*Facade$*.class")
+    }
+
+tasks.test {
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    classDirectories.setFrom(serviceLayerClasses)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    classDirectories.setFrom(serviceLayerClasses)
+    violationRules {
+        // 합계가 아니라 클래스마다 70% 이상이어야 한다
+        rule {
+            element = "CLASS"
+            limit {
+                counter = "LINE"
+                value = "COVEREDRATIO"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
+    }
 }
 
 // 포맷 검사: ./gradlew spotlessCheck (check에 포함), 자동 수정: ./gradlew spotlessApply
