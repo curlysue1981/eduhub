@@ -86,6 +86,13 @@ function Switch-To([string]$Ver) {
 }
 
 $old = Read-Mark 'current.txt'
+$mode = if ($Rollback) { 'rollback' } elseif ($Version) { "version $Version" } else { "jar $Jar" }
+Log "Start: $mode (current: $(if ($old) { $old } else { 'none' }))"
+
+# Any unexpected error (throw) is also written to deploy-history.log, not only to the console,
+# so people on the staging PC can see why a deploy stopped.
+try {
+
 if ($Rollback) {
     $target = Read-Mark 'previous.txt'
     if (-not $target) { throw 'No previous version to roll back to (rollback is one step only; use -Version <version> to go further back)' }
@@ -124,6 +131,19 @@ if (Switch-To $target) {
         }
     } else {
         Log "FAILED: $target did not answer $HealthUrl (no previous version to restore). See $Root\logs\eduhub.log"
+    }
+    exit 1
+}
+
+} catch {
+    Log "FAILED ($mode): $($_.Exception.Message)"
+    # If we stopped the task before the error, start it again so the version in current.jar keeps serving
+    if ((Test-Path $current) -and -not (Test-Up)) {
+        $state = (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue).State
+        if ($state -and $state -ne 'Running') {
+            Start-ScheduledTask -TaskName $TaskName
+            Log "Started task '$TaskName' again with the existing current.jar ($(if ($old) { $old } else { 'unknown' }))"
+        }
     }
     exit 1
 }
