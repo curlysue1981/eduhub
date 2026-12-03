@@ -37,6 +37,7 @@ Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. �
 - **설정 프로필:**
   - `application.yml`: 공통 설정. 기본 프로필은 dev이고, `open-in-view: false`, ProblemDetail 오류 형식을 쓴다.
   - `application-dev.yml`: 원격 SQL Server 접속. `EDUHUB_DB_*` 환경 변수나 `../.env`에서 값을 읽는다.
+  - `application-staging.yml`, `application-prod.yml`: 접속 정보·비밀은 환경 변수로만 받고 기본값이 없다. `.env`를 읽지 않고, Swagger UI를 끄고, 로그는 INFO다(D-74). `application-prod.yml`은 `.claude/settings.json`의 deny 대상이라 Claude가 읽거나 쓰지 못한다.
   - `src/test/resources/application-test.yml`: dev와 같은 SQL Server(`EDUHUB_DB_*`)에 Flyway 마이그레이션을 적용해 테스트한다(D-24). Docker·Testcontainers·H2는 쓰지 않는다.
 - **API:** 경로는 `/api/...`다. 모든 API에 OpenAPI 문서를 둔다(Swagger UI `/swagger-ui.html`, 스펙 `/v3/api-docs`). 나중에 프론트 클라이언트를 이 스펙에서 생성할 예정이다(NFR-04).
 

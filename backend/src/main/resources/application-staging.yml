@@ -1,0 +1,21 @@
+# 스테이징 프로필 (NFR-06, D-74): SPRING_PROFILES_ACTIVE=staging으로 실행한다.
+# 접속 정보·비밀은 환경 변수로만 넣는다. 기본값을 두지 않으므로 값이 없으면 기동에 실패한다.
+# dev와 달리 ../.env를 읽지 않는다. 필요한 변수 이름은 저장소 루트의 .env.example을 본다.
+spring:
+  datasource:
+    url: ${EDUHUB_DB_URL}
+    username: ${EDUHUB_DB_USERNAME}
+    password: ${EDUHUB_DB_PASSWORD}
+
+# API 문서와 Swagger UI를 끈다 (개발에서만 쓴다)
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# SQL·바인딩 값 같은 디버그 로그를 남기지 않는다
+logging:
+  level:
+    root: INFO
+    com.example.eduhub: INFO
