@@ -1,5 +1,6 @@
 # .github/workflows/runner-check.yml — 스테이징 PC의 러너가 일감을 받는지, 7-1 ③ 준비가 됐는지 확인한다 (아무것도 바꾸지 않는다)
-# run: 안의 문자열은 영어로 쓴다 (Windows PowerShell 5.1이 BOM 없는 스크립트의 한글을 깨뜨릴 수 있다). 주석과 name:의 한글은 괜찮다.
+# run: 블록 안은 주석까지 ASCII(영어)만 쓴다. Windows PowerShell 5.1이 BOM 없는 스크립트를 CP949로 읽어
+# 한글 주석이 다음 줄 코드를 삼킨다(직접 재현함). run: 밖의 YAML 주석과 name:의 한글은 괜찮다.
 # 공개 저장소라 self-hosted 잡은 수동 실행에서만 돈다. pull_request로는 실행하지 않는다.
 name: Runner check
 
@@ -32,7 +33,7 @@ jobs:
             "java: $($java.Source)"
             cmd /c "java -version 2>&1"
             $spec = cmd /c "java -XshowSettings:properties -version 2>&1" | Select-String 'java.specification.version'
-            # java.specification.version: 8 이하는 "1.8", 9 이상은 "21"처럼 나온다
+            # java.specification.version is "1.8" for Java 8 and "21" for Java 21
             $major = 0
             if ("$spec" -match '=\s*(?:1\.)?(\d+)') { $major = [int]$Matches[1] }
             if ($major -lt 21) {

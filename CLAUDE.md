@@ -23,6 +23,7 @@ JDK 21이 필요하다. `JAVA_HOME`이 JDK 8을 가리키면 Spring Boot 3 Gradl
 - 코드를 고친 뒤에는 `./gradlew spotlessApply`로 포맷을 맞춘다. `./gradlew test`만으로는 포맷 검사가 돌지 않는다.
 - **저장소 경로에 한글을 쓰지 않는다** (현재 `D:\90_edu\eduhub`). 한글 경로에서는 Windows + JDK 21에서 테스트가 `ClassNotFoundException`으로 실패한다. Gradle이 테스트 JVM 클래스패스 인자 파일을 UTF-8로 쓰는데 `java` 실행기는 MS949로 읽기 때문이다. 경로를 바꿀 수 없으면 `-Dorg.gradle.jvmargs=-Dfile.encoding=MS949`로 우회하되, 저장소의 `gradle.properties`에는 넣지 않는다(CI 러너가 Linux라서).
 - 줄바꿈은 LF로 통일한다(`.gitattributes`, Spotless `lineEndings = UNIX`). `.bat` 파일만 CRLF다.
+- **PowerShell 스크립트(`scripts/*.ps1`)와 워크플로의 `shell: powershell` `run:` 블록은 주석까지 ASCII(영어)만 쓴다.** Windows PowerShell 5.1이 BOM 없는 파일을 CP949로 읽어 한글 주석이 다음 줄 코드를 삼킨다(재현함).
 
 ## 아키텍처 (backend)
 Spring Boot 3.5 / Java 21 / Spring Data JPA / Flyway / springdoc / SQL Server. 패키지 루트는 `com.example.eduhub`.
