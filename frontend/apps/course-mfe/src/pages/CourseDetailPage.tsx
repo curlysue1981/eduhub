@@ -1,4 +1,8 @@
-import type { CourseDetailResponseStatusEnum, SessionResponseStatusEnum } from '@eduhub/api-client';
+import type {
+  CourseDetailResponseStatusEnum,
+  SessionResponse,
+  SessionResponseStatusEnum,
+} from '@eduhub/api-client';
 import {
   Alert,
   Box,
@@ -16,8 +20,8 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import type { ReactNode } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import { EnrollButton } from '../enrollment/EnrollButton';
 import { useCourse } from '../hooks/useCourse';
 
 const COURSE_STATUS_LABEL: Record<CourseDetailResponseStatusEnum, string> = {
@@ -31,8 +35,15 @@ const SESSION_STATUS: Record<SessionResponseStatusEnum, { label: string; color: 
   ENDED: { label: '종료', color: 'default' },
 };
 
+export type RenderSessionAction = (session: SessionResponse, ctx: { onChanged: () => void }) => ReactNode;
+
+interface Props {
+  /** 회차별 신청 열의 내용. 없으면 신청 열을 그리지 않는다 (신청 기능은 감싸는 쪽이 꽂는다) */
+  renderSessionAction?: RenderSessionAction;
+}
+
 /** 과정 상세 화면 (FR-02). 경로 /courses/:id. 데이터는 useCourse로만 가져온다. */
-export default function CourseDetailPage() {
+export function CourseDetailPage({ renderSessionAction }: Props) {
   const { id } = useParams();
   const courseId = Number(id);
   const valid = Number.isInteger(courseId) && courseId > 0;
@@ -42,7 +53,7 @@ export default function CourseDetailPage() {
       <Button component={RouterLink} to="/" sx={{ mb: 2 }}>
         ← 목록으로
       </Button>
-      {valid ? <CourseDetail id={courseId} /> : <NotFound />}
+      {valid ? <CourseDetail id={courseId} renderSessionAction={renderSessionAction} /> : <NotFound />}
     </Container>
   );
 }
@@ -51,7 +62,7 @@ function NotFound() {
   return <Alert severity="warning">과정을 찾을 수 없습니다.</Alert>;
 }
 
-function CourseDetail({ id }: { id: number }) {
+function CourseDetail({ id, renderSessionAction }: { id: number; renderSessionAction?: RenderSessionAction }) {
   const { data, loading, notFound, error, reload } = useCourse(id);
 
   if (loading) {
@@ -67,7 +78,7 @@ function CourseDetail({ id }: { id: number }) {
 
   const sessions = data.sessions ?? [];
   // 종료된 과정에는 신청 열을 두지 않는다 (D-25)
-  const showEnroll = data.status !== 'CLOSED';
+  const showEnroll = data.status !== 'CLOSED' && renderSessionAction !== undefined;
   const columnCount = showEnroll ? 6 : 5;
 
   return (
@@ -122,9 +133,7 @@ function CourseDetail({ id }: { id: number }) {
                     </TableCell>
                     {showEnroll && (
                       <TableCell>
-                        {s.id !== undefined && s.status && (
-                          <EnrollButton sessionId={s.id} sessionStatus={s.status} onEnrolled={reload} />
-                        )}
+                        {s.id !== undefined && s.status && renderSessionAction?.(s, { onChanged: reload })}
                       </TableCell>
                     )}
                   </TableRow>
@@ -143,3 +152,5 @@ function CourseDetail({ id }: { id: number }) {
     </>
   );
 }
+
+export default CourseDetailPage;

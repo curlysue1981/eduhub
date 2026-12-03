@@ -1,6 +1,6 @@
 import type { PageResponseCourseSummaryResponse } from '@eduhub/api-client';
 import { useEffect, useState } from 'react';
-import { courseApi } from '../api/courseApi';
+import { courseApi } from '@eduhub/api-client';
 
 export interface UseCoursesParams {
   /** 제목 검색어 (부분 일치). 빈 문자열이면 조건 없음 */
