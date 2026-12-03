@@ -102,7 +102,7 @@
 | D-33 | 회차의 남은 자리는 course와 enrollment를 함께 아는 상위 조회 서비스(`facade` 패키지)가 확정 신청 수를 세어 계산한다. 의존 방향은 facade → course, enrollment이고 course는 enrollment를 참조하지 않는다(D-21) | FR-02, FR-04, NFR-07 |
 | D-44 | 인증은 JWT(Bearer) 방식이고 서버는 세션을 저장하지 않는다. 서명은 HS256 공유 비밀키, 만료 60분. 검증은 Spring Security 리소스 서버를 쓰고 토큰을 직접 파싱하는 필터를 만들지 않는다 | NFR-03 |
 | D-45 | 로그인은 사번 + 비밀번호(BCrypt 해시)다. 사번이 없든 비밀번호가 틀리든 같은 401 `LOGIN_FAILED`로 응답한다 | NFR-03 |
-| D-46 | JWT 비밀키는 환경 변수·`.env`의 `EDUHUB_JWT_SECRET`(32바이트 이상)으로만 넣는다. dev·test 모두 같다. 값이 없거나 짧으면 애플리케이션이 뜨지 않는다 | NFR-03, D-24 |
+| D-46 | JWT 비밀키는 환경 변수·`.env`의 `EDUHUB_JWT_SECRET`으로만 넣는다. 값은 Base64로 인코딩하고, 백엔드는 디코드한 바이트(32바이트 이상)를 서명 키로 쓴다. 모든 프로필이 같다. 값이 없거나, 올바른 Base64가 아니거나, 디코드 결과가 짧으면 애플리케이션이 뜨지 않는다 | NFR-03, D-24 |
 | D-47 | 인증 API 경로는 `/api/v1/auth/login`, `/api/v1/me`다 | NFR-03, NFR-04 |
 | D-48 | 접근 규칙: 로그인, 과정 조회(`GET /api/v1/courses/**`), 헬스 체크, API 문서는 누구나. `/api/v1/admin/**`는 ADMIN. 그 밖은 로그인 필요 | NFR-03, D-27 |
 | D-49 | 사원 테이블(`employee`)을 만들지만 `enrollment.employee_id`에 FK는 아직 걸지 않는다(D-32 유지). 토큰의 `sub`는 `employee.id`이고 이것이 신청의 사원 ID다 | NFR-03, D-32 |

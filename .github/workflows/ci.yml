@@ -38,7 +38,7 @@ jobs:
       - name: 테스트용 비밀값 생성
         run: |
           db_password="Ci1!$(openssl rand -hex 16)"
-          jwt_secret="$(openssl rand -hex 32)"
+          jwt_secret="$(openssl rand -base64 48 | tr -d '\n')" # Base64, 디코드 결과 48바이트 (D-46)
           echo "::add-mask::$db_password"
           echo "::add-mask::$jwt_secret"
           {

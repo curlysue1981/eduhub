@@ -53,7 +53,7 @@ npm workspaces(`frontend/apps/*`, `frontend/packages/*`). 명령은 `frontend/`�
 - **경로:** 화면 경로는 UI-05와 같다(D-71). 새 remote 화면을 노출하면 그 앱 `vite.config.ts`의 `exposes`와 shell `src/remotes.d.ts`를 같이 고친다.
 
 ## 기타 결정 (docs/requirements.md 참고)
-- **인증:** 사번 + 비밀번호 로그인, JWT(Bearer, HS256, 60분)로 인증한다. 키는 `EDUHUB_JWT_SECRET`(`.env`)이고, dev 프로필에 개발용 계정 3개를 넣는다(D-16, D-44~D-50).
+- **인증:** 사번 + 비밀번호 로그인, JWT(Bearer, HS256, 60분)로 인증한다. 키는 `EDUHUB_JWT_SECRET`(`.env`, Base64, 디코드 결과 32바이트 이상)이고, dev 프로필에 개발용 계정 3개를 넣는다(D-16, D-44~D-50).
 - **CI:** GitHub Actions `.github/workflows/ci.yml`(D-17, D-73). CI만 SQL Server 서비스 컨테이너를 쓴다(D-24 예외). 서비스 계층 커버리지 70%는 `./gradlew jacocoTestCoverageVerification`으로 검사한다.
 - **배포:** 로컬 실행(D-18).
 - **과정 제목 검색:** 부분 일치(D-20). SQL Server라서 `LIKE '%x%'`를 쓴다.
